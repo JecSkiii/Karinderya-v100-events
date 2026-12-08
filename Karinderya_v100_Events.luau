@@ -140,13 +140,13 @@ local CONFIG = {
         SettleTime = 0.25,        -- pause after the jump so the server sees the new position (raised on high ping and after every "still syncing" refusal)
         MaxSettleTime = 0.8,      -- upper bound for that ping-based pause
         SendCollect = true,       -- send CollectAngpao ourselves once the position has synced, instead of waiting for the game's 0.4s retry
-        ConfirmTimeout = 0.35,    -- seconds to wait for the server to consume the pickup after each send
-        MaxSends = 3,             -- sends per angpao before it is skipped
+        ConfirmTimeout = 0.15,    -- session 35: seconds to wait for the server to consume the pickup after each send (was 0.35; resend cadence now)
+        MaxSends = 10,            -- session 35: sends per angpao before it is skipped (was 3; sends are cheap, sync refusals don't count)
         ReturnToOrigin = true,    -- put the character back where it was when the collecting turn began
         MaxSessionSeconds = 2.0,  -- one collecting turn never holds the movement lock longer than this (checked between pickups)
-        SessionGap = 0.15,        -- session 33: pause between turns (was 1.0 - pure latency when angpaos remain)
+        SessionGap = 0.05,        -- session 35: pause between turns (was 0.15)
         MovementTimeout = 8,      -- seconds to wait for a free turn (session 24: the collector goes before the kitchen work)
-        IdlePoll = 0.25,          -- session 33: poll interval when nothing is spawned (was 1.0 - spawn-to-collect latency)
+        IdlePoll = 0.1,           -- session 35: poll interval when nothing is spawned (was 0.25)
         SkipSeconds = 20,         -- ignore a stuck angpao for this long
         MaxStepDt = 0.1,          -- tween mode: clamp the frame delta so lag spikes never become big jumps
     },
@@ -433,15 +433,15 @@ local CONFIG = {
             Enabled = true,
             StandOffset = Vector3.new(0, 3, 0), -- where to stand relative to the ang pao (the server counts a pickup within 6 + 6 slack studs)
             ClusterRadius = 9,        -- also collect every landed ang pao within this many studs of the stand spot (the game's own reach caps this at 9: radius 6 + slack 6 - 3 studs margin)
-            SettleTime = 0.25,        -- pause after the jump so the server sees the new position (raised on high ping and after every "still syncing" refusal)
-            MaxSettleTime = 0.8,
-            ConfirmTimeout = 0.6,     -- seconds to wait for the server to consume the pickup after each send
-            MaxSends = 3,             -- sends per ang pao before it is parked
+            SettleTime = 0.08,        -- session 35: pause after the jump (was 0.25; rejection-retry covers early sends)
+            MaxSettleTime = 0.3,      -- session 35: was 0.8
+            ConfirmTimeout = 0.2,     -- session 35: seconds to wait for the server to consume the pickup after each send (was 0.6)
+            MaxSends = 8,             -- session 35: sends per ang pao before it is parked (was 3)
             MaxSessionSeconds = 4,    -- one collecting turn never holds the movement lock longer than this while the event is NOT live
             ActiveSessionSeconds = 20, -- session 24: while the rain is live one turn sweeps everything that has landed (nothing outranks the rain)
-            SessionGap = 0.2,         -- pause between turns so queued features can take theirs
+            SessionGap = 0.05,        -- session 35: pause between turns (was 0.2)
             MovementTimeout = 8,      -- seconds to wait for a free turn (the rain is movement priority 0: holders step aside for it)
-            IdlePoll = 0.25,          -- poll interval while nothing has landed
+            IdlePoll = 0.1,           -- session 35: poll interval while nothing has landed (was 0.25)
             ResyncSeconds = 4,        -- GetGifts resync interval while the rain runs or gifts are known
             SkipSeconds = 15,         -- ignore a stuck ang pao for this long
             ReturnToOrigin = true,    -- put the character back where it was when the turn began
@@ -506,7 +506,7 @@ local CONFIG = {
         MaxExtra = 0.35,          -- cap of that extra settle time (was 0.5)
         DecayPerSecond = 0.4,     -- the extra time shrinks again while no refusal arrives (was 0.05 - a spike lingered ~10s on EVERY settle; now ~1s)
         BumpGap = 0.3,            -- refusals closer together than this count as one burst for the extra time
-        Backoff = 0.25,           -- wait before resending after a refusal (the refused send is not counted; was 0.35)
+        Backoff = 0.12,           -- session 35: wait before resending after a refusal (the refused send is not counted; was 0.25)
         MaxRejects = 6,           -- refusals of one pickup before it is given up
     },
     UI = {
@@ -1745,7 +1745,25 @@ do
             return false
         end
         local remote = (A.SendCollect and id) and getCollectRemote() or nil
-        task.wait(settleTime())
+        -- session 35: SUPER FAST path - no fixed settle wait. Send at once and resend every ConfirmTimeout
+        -- (0.15s) until consumed; if the server copy hasn't synced yet it refuses ("still syncing") and the
+        -- rejection branch backs off 0.12s and resends uncounted. Latency becomes one replication round-trip
+        -- instead of a blind ~0.3s settle followed by a single send.
+        task.wait(0.05)
+        local clusterIds = {}
+        if remote then
+            local folder = Workspace:FindFirstChild(A.FolderName)
+            if folder then
+                for _, child in ipairs(folder:GetChildren()) do
+                    if child ~= target and child:IsA("BasePart") and alive(child) then
+                        local cid = tonumber(child.Name:match("(%d+)$"))
+                        if cid and (child.Position - root.Position).Magnitude <= 11 then
+                            clusterIds[#clusterIds + 1] = cid -- session 35: neighbours in pickup reach are collected in the same hop
+                        end
+                    end
+                end
+            end
+        end
         local guard, SG = stats.syncGuard, CONFIG.SyncGuard
         local sends, rejects = 0, 0
         while sends < A.MaxSends do
@@ -1758,6 +1776,11 @@ do
             local sentAt = os.clock()
             if remote then
                 remote:FireServer(id)
+                if sends == 0 and rejects == 0 then
+                    for _, cid in ipairs(clusterIds) do
+                        remote:FireServer(cid)
+                    end
+                end
             end
             local rejected = false
             local deadline = sentAt + A.ConfirmTimeout
@@ -1860,10 +1883,10 @@ do
                 elseif collected + failed > 0 then
                     task.wait(A.SessionGap)
                 else
-                    task.wait(0.2)
+                    task.wait(0.05) -- session 35: was 0.2
                 end
             else
-                task.wait(0.2)
+                task.wait(0.05) -- session 35: was 0.2 (retry latency after a lost movement queue)
             end
         end
         angpaoLoopAlive = false
@@ -9233,13 +9256,15 @@ do
                 if not washReady(prompt) then
                     return everHeld and "done" or "not ready"
                 end
-                if stats.eventLock.Blocks("wash") or stats.movementYield.shouldYield("wash") then
+                if stats.eventLock.Blocks("wash") or stats.movementYield.hasUrgentWaiters("wash") or stats.movementYield.shouldYield("wash") then
                     return "yielded" -- a live Ang Pao Rain / goblin invasion, or (session 30) the map angpao
-                    -- collector waiting: map angpaos are collected FIRST. shouldYield("wash") with no threshold
-                    -- fires only for waiters strictly above wash(1) - angpao(0)/gift(0)/events - never for
+                    -- collector waiting: map angpaos are collected FIRST. hasUrgentWaiters bypasses
+                    -- shouldYield's 1.5s grace so a fresh wash trip steps aside instantly for angpao(0);
+                    -- shouldYield("wash") fires only for waiters strictly above wash(1) - never for
                     -- trident(2)/manualcook(3)/kitchen, so a sink still finishes without the old session-25 bug
                     -- ("step aside after 2-3 dishes for ANY waiter", then re-arm StartDelay), and washLoop
                     -- resumes this sink immediately after the angpao turn (readySince is kept on "yielded").
+                    -- session 35: grace bypass added for super-fast angpao collection.
                 end
                 if os.clock() - startedAt > W.MaxWashSeconds then
                     return "timeout"
@@ -10952,7 +10977,7 @@ api.AdminAbuse = (function()
             return LocalPlayer:GetNetworkPing()
         end)
         if ok and type(ping) == "number" and ping == ping then
-            return math.clamp(ping * 1.25 + 0.05, C.SettleTime, C.MaxSettleTime) + stats.syncGuard.Extra() -- session 33: was ping*2
+            return math.clamp(ping * 0.6 + 0.03, C.SettleTime, C.MaxSettleTime) + stats.syncGuard.Extra() -- session 35: was ping*1.25 (session 33), originally ping*2; rejection-retry in pickup covers early sends
         end
         return C.SettleTime + stats.syncGuard.Extra()
     end
@@ -11296,7 +11321,7 @@ api.AdminAbuse = (function()
                         task.wait(C.SessionGap)
                     end
                 else
-                    task.wait(0.2)
+                    task.wait(0.05) -- session 35: was 0.2 (retry latency after a lost movement queue)
                 end
             end
             loopAlive = false
