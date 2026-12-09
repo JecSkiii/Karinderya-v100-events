@@ -14033,20 +14033,24 @@ end
 local function buildUi()
     local U = CONFIG.UI
     local TextService = game:GetService("TextService")
+    -- v103 UI restyle: deeper glassy darks, warm gold accent (karinderya warmth), wider/taller window
     local C = {
-        BG = Color3.fromRGB(20, 22, 28),
-        BAR = Color3.fromRGB(28, 31, 40),
-        ROW = Color3.fromRGB(34, 37, 47),
-        TAB_ON = Color3.fromRGB(50, 56, 72),
-        STROKE = Color3.fromRGB(58, 63, 78),
-        TEXT = Color3.fromRGB(235, 237, 242),
-        SUB = Color3.fromRGB(150, 155, 168),
+        BG = Color3.fromRGB(16, 19, 26),
+        BAR = Color3.fromRGB(24, 28, 38),
+        ROW = Color3.fromRGB(31, 36, 49),
+        TAB_ON = Color3.fromRGB(52, 48, 30),
+        STROKE = Color3.fromRGB(58, 64, 82),
+        TEXT = Color3.fromRGB(240, 241, 245),
+        SUB = Color3.fromRGB(158, 165, 182),
         ACCENT = Color3.fromRGB(64, 196, 120),
+        ACCENT2 = Color3.fromRGB(245, 178, 66),
         OFF = Color3.fromRGB(84, 88, 100),
         DANGER = Color3.fromRGB(190, 62, 62),
     }
-    local WIDTH, HEIGHT = 420, 540
+    local WIDTH, HEIGHT = 470, 600
     local TITLE_H, TAB_H, FOOTER_H = 40, 30, 24
+    local SEARCH_H = 30 -- v103 UI: search row between tabs and body
+    local BODY_TOP = TITLE_H + TAB_H + SEARCH_H + 16
     local STATUS_WIDTH = WIDTH - 16 - 6 - 76 -- row width minus the pill area
     local STATUS_TEXT_SIZE = 11
     local PILL_ON = UDim2.new(1, -20, 0.5, -9)
@@ -14107,7 +14111,14 @@ local function buildUi()
     titleBar.BorderSizePixel = 0
     titleBar.Parent = frame
     addCorner(titleBar, 12)
-    makeLabel(titleBar, "Karinderya Helper", UDim2.new(0, 160, 1, 0), UDim2.new(0, 14, 0, 0), Enum.Font.GothamBold, 15, C.TEXT)
+    local titleAccent = Instance.new("Frame") -- v103 UI: gold pinstripe under the title bar
+    titleAccent.Name = "TitleAccent"
+    titleAccent.Size = UDim2.new(1, 0, 0, 2)
+    titleAccent.Position = UDim2.new(0, 0, 1, -2)
+    titleAccent.BackgroundColor3 = C.ACCENT2
+    titleAccent.BorderSizePixel = 0
+    titleAccent.Parent = titleBar
+    makeLabel(titleBar, "Karinderya Helper v103", UDim2.new(0, 210, 1, 0), UDim2.new(0, 14, 0, 0), Enum.Font.GothamBold, 15, C.TEXT)
     local badge = makeLabel(titleBar, "", UDim2.new(0, 84, 1, 0), UDim2.new(1, -164, 0, 0), Enum.Font.GothamMedium, 11, C.SUB)
     badge.TextXAlignment = Enum.TextXAlignment.Right
 
@@ -14216,6 +14227,7 @@ local function buildUi()
     -- Tabs, pages, footer
     ------------------------------------------------------------------
     local TAB_NAMES = {"Home", "Karinderya", "Quests", "Workers", "Outdoors", "Events", "Shop", "Admin Abuse", "Tools"}
+    local TAB_LABELS = {Karinderya = "Spot", Outdoors = "Out", ["Admin Abuse"] = "Admin"}   -- v103 UI: short tab captions (internal page names unchanged)
 
     local tabBar = Instance.new("Frame")
     tabBar.Name = "Tabs"
@@ -14231,12 +14243,33 @@ local function buildUi()
 
     local body = Instance.new("Frame")
     body.Name = "Body"
-    body.Size = UDim2.new(1, -16, 1, -(TITLE_H + TAB_H + 12 + FOOTER_H + 4))
-    body.Position = UDim2.new(0, 8, 0, TITLE_H + TAB_H + 12)
+    body.Size = UDim2.new(1, -16, 1, -(BODY_TOP + FOOTER_H + 4))
+    body.Position = UDim2.new(0, 8, 0, BODY_TOP)
     body.BackgroundTransparency = 1
     body.Parent = frame
 
-    local footer = makeLabel(frame, U.ToggleKey.Name .. " shows/hides  |  drag the title bar or this line to move", UDim2.new(1, -24, 0, FOOTER_H), UDim2.new(0, 12, 1, -FOOTER_H), Enum.Font.Gotham, 10, C.SUB)
+    -- v103 UI: feature search box (filter/jump logic wired after the page system exists, below)
+    local searchBox = Instance.new("TextBox")
+    searchBox.Name = "Search"
+    searchBox.Size = UDim2.new(1, -16, 0, SEARCH_H)
+    searchBox.Position = UDim2.new(0, 8, 0, TITLE_H + TAB_H + 10)
+    searchBox.BackgroundColor3 = C.ROW
+    searchBox.BorderSizePixel = 0
+    searchBox.PlaceholderText = "Search features... (Enter jumps to first match)"
+    searchBox.Text = ""
+    searchBox.ClearTextOnFocus = false
+    searchBox.Font = Enum.Font.Gotham
+    searchBox.TextSize = 12
+    searchBox.TextColor3 = C.TEXT
+    searchBox.PlaceholderColor3 = C.SUB
+    searchBox.TextXAlignment = Enum.TextXAlignment.Left
+    searchBox.Parent = frame
+    addCorner(searchBox, 8)
+    local searchPad = Instance.new("UIPadding")
+    searchPad.PaddingLeft = UDim.new(0, 10)
+    searchPad.Parent = searchBox
+
+    local footer = makeLabel(frame, U.ToggleKey.Name .. " shows/hides  |  click a section to collapse  |  drag to move", UDim2.new(1, -24, 0, FOOTER_H), UDim2.new(0, 12, 1, -FOOTER_H), Enum.Font.Gotham, 10, C.SUB)
     table.insert(uiConnections, footer.InputBegan:Connect(beginDrag))
 
     local pages, tabButtons, pageRefreshers, orderCounter = {}, {}, {}, {}
@@ -14289,11 +14322,90 @@ local function buildUi()
             local on = tabName == name
             button.BackgroundColor3 = on and C.TAB_ON or C.BAR
             button.TextColor3 = on and C.TEXT or C.SUB
+            local ul = button:FindFirstChild("Underline")   -- v103 UI: gold underline on the active tab
+            if ul then ul.Visible = on end
         end
         for _, refresh in ipairs(pageRefreshers[name]) do
             pcall(refresh)
         end
     end
+
+    -- v103 UI: feature search + collapsible-section visibility (one applier owns row visibility).
+    -- collapsedByPage is filled by the post-build pass at the bottom of buildUi; until then (and for any
+    -- page it misses) refreshPageVisibility falls back to plain search filtering over direct children.
+    local collapsedByPage = {}
+    local function rowText(inst)
+        local parts = {}
+        if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
+            parts[#parts + 1] = inst.Text or ""
+        end
+        for _, d in ipairs(inst:GetDescendants()) do
+            if d:IsA("TextLabel") or d:IsA("TextButton") then
+                parts[#parts + 1] = d.Text or ""
+            end
+        end
+        return table.concat(parts, " ")
+    end
+    local function refreshPageVisibility(pageName)
+        local page = pages[pageName]
+        if not page then return end
+        local q = searchBox.Text:lower()
+        local groups = collapsedByPage[pageName]
+        if not groups then
+            for _, child in ipairs(page:GetChildren()) do
+                if child:IsA("GuiObject") then
+                    child.Visible = q == "" or rowText(child):lower():find(q, 1, true) ~= nil
+                end
+            end
+            return
+        end
+        for _, row in ipairs(groups.preRows) do
+            row.Visible = q == "" or rowText(row):lower():find(q, 1, true) ~= nil
+        end
+        for _, g in ipairs(groups.list) do
+            local anyMatch = false
+            for _, row in ipairs(g.rows) do
+                if q ~= "" then
+                    local match = rowText(row):lower():find(q, 1, true) ~= nil
+                    row.Visible = match
+                    if match then anyMatch = true end
+                else
+                    row.Visible = not g.collapsed
+                end
+            end
+            g.label.Visible = q == "" or anyMatch
+        end
+    end
+    local function applySearch(jump)
+        local q = searchBox.Text:lower()
+        local firstMatch = nil
+        for _, pageName in ipairs(TAB_NAMES) do   -- v103 UI: deterministic jump order (tab order, not hash order)
+            refreshPageVisibility(pageName)
+            if q ~= "" and not firstMatch then
+                for _, child in ipairs(pages[pageName]:GetChildren()) do
+                    if child:IsA("GuiObject") and child.Visible and child.Name ~= "SectionHeader" then
+                        firstMatch = pageName
+                        break
+                    end
+                end
+            end
+        end
+        if jump and firstMatch and firstMatch ~= activeTab then
+            selectTab(firstMatch)
+        end
+    end
+    local searchGen = 0
+    table.insert(uiConnections, searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        searchGen += 1
+        local gen = searchGen
+        task.spawn(function()
+            task.wait(0.15)
+            if uiAlive and gen == searchGen then applySearch(false) end
+        end)
+    end))
+    table.insert(uiConnections, searchBox.FocusLost:Connect(function(enter)
+        if enter then applySearch(true) end
+    end))
 
     -- tab widths follow the label width, so the longer "Admin Abuse" label fits next to the others
     local TAB_TEXT_SIZE = 11
@@ -14301,7 +14413,7 @@ local function buildUi()
     do
         local weights, total = {}, 0
         for _, name in ipairs(TAB_NAMES) do
-            local okSize, bounds = pcall(TextService.GetTextSize, TextService, name, TAB_TEXT_SIZE, Enum.Font.GothamMedium, Vector2.new(1000, 100))
+            local okSize, bounds = pcall(TextService.GetTextSize, TextService, TAB_LABELS[name] or name, TAB_TEXT_SIZE, Enum.Font.GothamMedium, Vector2.new(1000, 100))   -- v103 UI: measure the short caption
             weights[name] = (okSize and bounds.X or #name * 6) + 16
             total += weights[name]
         end
@@ -14320,12 +14432,21 @@ local function buildUi()
         button.BackgroundColor3 = C.BAR
         button.BorderSizePixel = 0
         button.AutoButtonColor = false
-        button.Text = name
+        button.Text = TAB_LABELS[name] or name   -- v103 UI: short caption, internal page name unchanged
         button.Font = Enum.Font.GothamMedium
         button.TextSize = TAB_TEXT_SIZE
         button.TextColor3 = C.SUB
         button.Parent = tabBar
         addCorner(button, 8)
+        local underline = Instance.new("Frame")   -- v103 UI: gold active-tab underline
+        underline.Name = "Underline"
+        underline.Size = UDim2.new(1, -12, 0, 2)
+        underline.Position = UDim2.new(0, 6, 1, -3)
+        underline.BackgroundColor3 = C.ACCENT2
+        underline.BorderSizePixel = 0
+        underline.Visible = false
+        underline.Parent = button
+        addCorner(underline, 1)
         tabButtons[name] = button
         table.insert(uiConnections, button.MouseButton1Click:Connect(function()
             selectTab(name)
@@ -14335,6 +14456,7 @@ local function buildUi()
     table.insert(uiConnections, minButton.MouseButton1Click:Connect(function()
         minimized = not minimized
         tabBar.Visible = not minimized
+        searchBox.Visible = not minimized   -- v103 UI
         body.Visible = not minimized
         footer.Visible = not minimized
         frame.Size = UDim2.fromOffset(WIDTH, minimized and TITLE_H or HEIGHT)
@@ -14346,6 +14468,7 @@ local function buildUi()
     ------------------------------------------------------------------
     local function makeSection(page, text)
         local label = makeLabel(page, string.upper(text), UDim2.new(1, 0, 0, 22), UDim2.new(), Enum.Font.GothamBold, 11, C.SUB)
+        label.Name = "SectionHeader"   -- v103 UI: the collapsible-sections post-pass groups controls under this header
         label.TextYAlignment = Enum.TextYAlignment.Bottom
         label.LayoutOrder = nextOrder(page)
         return label
@@ -14375,6 +14498,11 @@ local function buildUi()
         row.LayoutOrder = nextOrder(page)
         row.Parent = page
         addCorner(row, 8)
+        local rowStroke = Instance.new("UIStroke")   -- v103 UI: subtle row border
+        rowStroke.Color = C.STROKE
+        rowStroke.Thickness = 1
+        rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        rowStroke.Parent = row
         makeLabel(row, spec.title, UDim2.new(1, -76, 0, 18), UDim2.new(0, 12, 0, 7), Enum.Font.GothamMedium, 14, C.TEXT)
         local status = makeLabel(row, "", UDim2.new(1, -76, 0, 14), UDim2.new(0, 12, 0, 28), Enum.Font.Gotham, STATUS_TEXT_SIZE, C.SUB)
         status.TextWrapped = true
@@ -14471,6 +14599,11 @@ local function buildUi()
         row.LayoutOrder = nextOrder(page)
         row.Parent = page
         addCorner(row, 8)
+        local rowStroke = Instance.new("UIStroke")   -- v103 UI: subtle row border (stepper rows)
+        rowStroke.Color = C.STROKE
+        rowStroke.Thickness = 1
+        rowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        rowStroke.Parent = row
         makeLabel(row, title, UDim2.new(1, -140, 0, 18), UDim2.new(0, 12, 0, 6), Enum.Font.GothamMedium, 13, C.TEXT)
         makeLabel(row, hint, UDim2.new(1, -140, 0, 14), UDim2.new(0, 12, 0, 26), Enum.Font.Gotham, 10, C.SUB)
         local valueLabel = makeLabel(row, "", UDim2.fromOffset(48, 26), UDim2.new(1, -86, 0.5, -13), Enum.Font.GothamBold, 12, C.TEXT)
@@ -15580,6 +15713,25 @@ local function buildUi()
     -- Home
     ------------------------------------------------------------------
     local home = pages.Home
+    -- v103 UI: live dashboard pinned at the top of Home (makeNote refreshes on the 0.25s UI loop)
+    makeSection(home, "Live status")
+    makeNote(home, function()
+        local lp = LocalPlayer
+        local piso = "?"
+        local ls = lp:FindFirstChild("leaderstats")
+        if ls then
+            for _, n in ipairs({"Piso", "Cash", "Money", "Pesos"}) do
+                local v = ls:FindFirstChild(n)
+                if v and (v:IsA("IntValue") or v:IsA("NumberValue")) then piso = formatNumber(v.Value); break end
+            end
+        end
+        return table.concat({
+            string.format("Angpao %s   |   Piso %s", formatNumber(lp:GetAttribute("Angpao") or 0), piso),
+            string.format("Cooking: %s (cooked %d, failed %d)", stats.manualcook.status, stats.manualcook.cooked, stats.manualcook.failed),
+            string.format("Santa gifts: %d claimed, +%s ampao   |   Map angpao picked: %d", stats.santaGift.claimed, formatNumber(stats.santaGift.angpao or 0), stats.angpao.collected),
+            string.format("Goblins: %s   |   Quests claimed: %d", stats.xmas.status, stats.quest.claimed + stats.quest.chests),
+        }, "\n")
+    end)
     makeRow(home, {
         id = "all",
         title = "All features",
@@ -16135,6 +16287,41 @@ local function buildUi()
             gui.Enabled = not gui.Enabled
         end
     end))
+
+    -- v103 UI: collapsible sections (post-build pass). Controls after a SectionHeader label (until the next
+    -- one) form its group; clicking the header collapses/expands it. refreshPageVisibility owns final
+    -- visibility (search overrides collapse while its box is non-empty).
+    do
+        for pageName, page in pairs(pages) do
+            local kids = {}
+            for _, c in ipairs(page:GetChildren()) do
+                if c:IsA("GuiObject") then kids[#kids + 1] = c end   -- LayoutOrder does not exist on UIListLayout/UIPadding: GuiObjects only
+            end
+            table.sort(kids, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+            local groups = {list = {}, preRows = {}}
+            local current = nil
+            for _, child in ipairs(kids) do
+                if child.Name == "SectionHeader" then
+                    current = {label = child, title = child.Text, rows = {}, collapsed = false}
+                    groups.list[#groups.list + 1] = current
+                elseif child:IsA("GuiObject") then
+                    if current then current.rows[#current.rows + 1] = child else groups.preRows[#groups.preRows + 1] = child end
+                end
+            end
+            collapsedByPage[pageName] = groups
+            for _, g in ipairs(groups.list) do
+                local label = g.label
+                label.Text = "- " .. g.title
+                local group, pageNm = g, pageName
+                table.insert(uiConnections, label.InputBegan:Connect(function(input)
+                    if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+                    group.collapsed = not group.collapsed
+                    label.Text = (group.collapsed and "+ " or "- ") .. group.title
+                    refreshPageVisibility(pageNm)
+                end))
+            end
+        end
+    end
 
     selectTab("Home")
     for _, refresh in ipairs(headerRefreshers) do
