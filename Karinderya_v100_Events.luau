@@ -517,6 +517,7 @@ local CONFIG = {
     },
     UI = {
         Enabled = true,
+        Library = "windui",        -- v104: "windui" = WindUI build (full parity, custom UI is the automatic fallback on any WindUI failure); "custom" = hand-built UI only
         ToggleKey = Enum.KeyCode.RightShift,
         StartVisible = true,
     },
@@ -13980,6 +13981,8 @@ function api.Softdrink.IsRunning()
 end
 
 local uiGui = nil
+local windWindow = nil   -- v104: WindUI window handle (destroyed by destroyUi alongside the custom UI)
+local floatGui = nil     -- v104: mini floating restore button Gui (shown when the WindUI window is hidden and no native pill is showing)
 local uiConnections = {}
 local uiAlive = false
 
@@ -14006,6 +14009,21 @@ local function destroyUi()
             uiGui:Destroy()
         end)
         uiGui = nil
+    end
+    if windWindow then   -- v104: also tear down the WindUI window
+        pcall(function()
+            windWindow:Toggle(true)   -- v104: un-minimize first so Destroy tears down the live window (a pill-state window can survive Destroy otherwise)
+        end)
+        pcall(function()
+            windWindow:Destroy()
+        end)
+        windWindow = nil
+    end
+    if floatGui then   -- v104: floating restore button
+        pcall(function()
+            floatGui:Destroy()
+        end)
+        floatGui = nil
     end
 end
 
@@ -14072,7 +14090,7 @@ local function buildUi()
     gui.Name = "KarinderyaWorkersUI"
     gui.ResetOnSpawn = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    gui.Enabled = U.StartVisible
+    gui.Enabled = U.StartVisible and U.Library ~= "windui"   -- v104: when WindUI is selected, keep the custom chrome hidden from the first frame (it only exists as fallback scaffolding now); re-enabled below if WindUI fails
     gui.IgnoreGuiInset = true -- window coordinates start at the real screen corner, so the top corners are reachable too
     local okSet = pcall(function()
         gui.Parent = parent
@@ -14118,7 +14136,7 @@ local function buildUi()
     titleAccent.BackgroundColor3 = C.ACCENT2
     titleAccent.BorderSizePixel = 0
     titleAccent.Parent = titleBar
-    makeLabel(titleBar, "Karinderya Helper v103", UDim2.new(0, 210, 1, 0), UDim2.new(0, 14, 0, 0), Enum.Font.GothamBold, 15, C.TEXT)
+    makeLabel(titleBar, "Karinderya v104", UDim2.new(0, 210, 1, 0), UDim2.new(0, 14, 0, 0), Enum.Font.GothamBold, 15, C.TEXT)   -- v104: plain title matches the WindUI window
     local badge = makeLabel(titleBar, "", UDim2.new(0, 84, 1, 0), UDim2.new(1, -164, 0, 0), Enum.Font.GothamMedium, 11, C.SUB)
     badge.TextXAlignment = Enum.TextXAlignment.Right
 
@@ -15259,6 +15277,882 @@ local function buildUi()
                 makeRow(page, FEATURES[id])
             end
         end
+    end
+
+    ------------------------------------------------------------------
+    -- v104 UI MIGRATION: WindUI build (CONFIG.UI.Library == "windui")
+    -- Full parity with the hand-built UI below, built from the same FEATURES/LAYOUT specs plus every
+    -- extra control (steppers->sliders, segmented->dropdowns, checklist->toggles/multi-dropdown,
+    -- chips/notes/logboxes->live paragraphs). Runs inside pcall: on ANY failure the half-built custom
+    -- chrome above is left intact and the hand-built build continues as automatic fallback. On success
+    -- the custom chrome connections are disconnected, its ScreenGui destroyed, and buildUi returns.
+    ------------------------------------------------------------------
+    if U.Library == "windui" then
+        local okWind, windErr = pcall(function()
+            local WindUI = nil
+            for attempt = 1, 2 do   -- v104: one retry before fallback - a single slow/failed GitHub fetch used to land users on the old UI
+                local okW, resW = pcall(function()
+                    return loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+                end)
+                if okW and resW then WindUI = resW; break end
+                if attempt == 1 then task.wait(1) end
+            end
+            if not WindUI then error("WindUI loadstring returned nil after 2 attempts") end
+            windWindow = WindUI:CreateWindow({
+                Title = "Karinderya",   -- v104: plain title, no author subtitle (user request)
+                Icon = "utensils",
+                Folder = "KarinderyaWorkersWindUI",
+                Size = UDim2.fromOffset(600, 540),
+                Theme = "Dark",
+                ToggleKey = U.ToggleKey,
+                Search = true,
+            })
+            if windWindow.SetToggleKey then pcall(function() windWindow:SetToggleKey(U.ToggleKey) end) end
+            if not U.StartVisible then pcall(function() windWindow:Toggle(false) end) end
+
+            local function notify(title, content)
+                pcall(function() WindUI:Notify({Title = title, Content = content, Duration = 4, Icon = "utensils"}) end)
+            end
+            local windTabs = {}
+            local TAB_TITLES = {Home = "Home", Karinderya = "Spot", Quests = "Quests", Workers = "Workers", Outdoors = "Outdoors", Events = "Events", Shop = "Shop", ["Admin Abuse"] = "Admin", Tools = "Tools"}
+            local function getTab(pageName)
+                if not windTabs[pageName] then
+                    windTabs[pageName] = windWindow:Tab({Title = TAB_TITLES[pageName] or pageName})
+                end
+                return windTabs[pageName]
+            end
+            for _, n in ipairs(TAB_NAMES) do getTab(n) end   -- v104: deterministic sidebar order (pairs(LAYOUT) below is hash-ordered)
+            local liveParas, toggleSync, roleSync, shopSync, sliderSync = {}, {}, {}, {}, {}   -- v104: shopSync/sliderSync added for stale-value fixes below
+            local function setPara(el, txt)
+                if not el then return end
+                if type(el.SetDesc) == "function" and pcall(function() el:SetDesc(txt) end) then return end
+                if type(el.Set) == "function" then pcall(function() el:Set(txt) end) end
+            end
+            local function livePara(container, title, fn)
+                local el = nil
+                local okP, created = pcall(function() return container:Paragraph({Title = title, Desc = fn()}) end)
+                if okP then el = created; liveParas[#liveParas + 1] = {el = el, fn = fn} end
+                return el
+            end
+            local function featureToggle(container, spec)
+                local el = container:Toggle({
+                    Title = spec.title,
+                    Desc = spec.getText(),
+                    Value = spec.isOn() and true or false,
+                    Callback = function(state) pcall(spec.setOn, state) end,
+                })
+                toggleSync[#toggleSync + 1] = {el = el, spec = spec}
+                return el
+            end
+            local function dashboardText()
+                local lp = LocalPlayer
+                local piso = "?"
+                local ls = lp:FindFirstChild("leaderstats")
+                if ls then
+                    for _, n in ipairs({"Piso", "Cash", "Money", "Pesos"}) do
+                        local v = ls:FindFirstChild(n)
+                        if v and (v:IsA("IntValue") or v:IsA("NumberValue")) then piso = formatNumber(v.Value); break end
+                    end
+                end
+                return table.concat({
+                    string.format("Angpao %s   |   Piso %s", formatNumber(lp:GetAttribute("Angpao") or 0), piso),
+                    string.format("Cooking: %s (cooked %d, failed %d)", stats.manualcook.status, stats.manualcook.cooked, stats.manualcook.failed),
+                    string.format("Santa gifts: %d claimed, +%s ampao   |   Map angpao picked: %d", stats.santaGift.claimed, formatNumber(stats.santaGift.angpao or 0), stats.angpao.collected),
+                    string.format("Goblins: %s   |   Quests claimed: %d", stats.xmas.status, stats.quest.claimed + stats.quest.chests),
+                }, "\n")
+            end
+
+            -- Home (created first so it leads the sidebar)
+            do
+                local home = getTab("Home")
+                local liveSec = home:Section({Title = "Live status", Opened = true})
+                livePara(liveSec, "Live status", dashboardText)
+                local allSec = home:Section({Title = "All features", Opened = true})
+                featureToggle(allSec, {
+                    id = "all",
+                    title = "All features",
+                    isOn = function() return runningCount() > 0 end,
+                    setOn = function(on)
+                        if on then
+                            for _, id in ipairs(FEATURE_ORDER) do
+                                if id ~= "reroll" then pcall(FEATURES[id].setOn, true) end
+                            end
+                        else
+                            api.StopAll()
+                        end
+                    end,
+                    getText = function() return runningCount() .. " of " .. #FEATURE_ORDER .. " running (reroll is manual only)" end,
+                })
+                local totSec = home:Section({Title = "Session totals", Opened = true})
+                livePara(totSec, "Session totals", function()
+                    local s = math.floor(os.clock() - startedAt)
+                    local lines = {
+                        "Uptime: " .. string.format("%02d:%02d:%02d", s // 3600, (s % 3600) // 60, s % 60),
+                        "Features running: " .. runningCount() .. " / " .. #FEATURE_ORDER,
+                        "Customers seated: " .. formatNumber(stats.kitchen.assigned),
+                        "Dishes served: " .. formatNumber(stats.kitchen.served),
+                        "Angpao collected: " .. formatNumber(stats.angpao.collected),
+                        "Ingredients bought: " .. formatNumber(stats.grocery.bought),
+                        "Dishes washed: " .. formatNumber(stats.wash.washed),
+                        "Carol angpao earned: " .. formatNumber(stats.carol.reward),
+                        "Carol notes perfect: " .. stats.carol.perfect .. " / " .. stats.carol.notes,
+                        "Softdrinks given: " .. formatNumber(stats.softdrink.given),
+                        "Ihaw cooked: " .. formatNumber(stats.ihaw.cooked),
+                        "Santa gifts opened: " .. formatNumber(stats.santaGift.claimed),
+                        "Garbage thrown: " .. formatNumber(stats.garbage.thrown),
+                        "Runaways caught: " .. formatNumber(stats.trident.caught),
+                        "Workers hired: " .. formatNumber(stats.reroll.hires),
+                        "Ang Pao Rain paid: " .. formatNumber(stats.adminRain.collected),
+                        "Gift Rain gifts: " .. formatNumber(stats.adminGift.collected),
+                        "Piso deals bought: " .. formatNumber(stats.adminPiso.bought),
+                        "Shop deals bought: " .. formatNumber(stats.adminShop.bought),
+                        "Merchant deals bought: " .. formatNumber(stats.adminMerchant.bought),
+                        "Gifts confirmed: " .. formatNumber(stats.adminGift.confirmed),
+                        "Quests claimed: " .. formatNumber(stats.quest.claimed + stats.quest.chests),
+                        "Trash collected: " .. formatNumber(stats.quest.trash),
+                    }
+                    return table.concat(lines, "\n")
+                end)
+                local workSec = home:Section({Title = "Work location", Opened = true})
+                local modeMap = {own = "My karinderya", hired = "Hired karinderya", both = "Both (alternate)"}
+                local modeBack = {["My karinderya"] = "own", ["Hired karinderya"] = "hired", ["Both (alternate)"] = "both"}
+                workSec:Dropdown({
+                    Title = "Work in karinderya",
+                    Values = {"My karinderya", "Hired karinderya", "Both (alternate)"},
+                    Value = modeMap[api.Plot.GetMode()] or "My karinderya",
+                    Callback = function(sel) if modeBack[sel] then pcall(api.Plot.SetMode, modeBack[sel]) end end,
+                })
+                livePara(workSec, "Location note", function()
+                    local mode = api.Plot.GetMode()
+                    local workPlot = LocalPlayer:GetAttribute("WorkPlot")
+                    if mode ~= "own" and workPlot == nil then
+                        return "You are not hired at any karinderya right now, so the hired plot cannot be used."
+                    end
+                    if mode == "own" then
+                        return "All features work in the karinderya you own."
+                    elseif mode == "hired" then
+                        return "All features work in the karinderya you are hired at (" .. tostring(workPlot) .. ")."
+                    end
+                    return "Alternates between your karinderya and the hired one every " .. tostring(api.Plot.GetSliceSeconds()) .. " seconds. Now working in: " .. api.Plot.GetActive() .. "."
+                end)
+                local logSec = home:Section({Title = "Recent activity", Opened = true})
+                livePara(logSec, "Recent activity", function()
+                    local log = stats.log
+                    if #log == 0 then return "(no activity yet)" end
+                    local out = {}
+                    for i = math.max(1, #log - 7), #log do out[#out + 1] = log[i] end
+                    return table.concat(out, "\n")
+                end)
+            end
+
+            -- FEATURES via LAYOUT (same specs/pages/sections as the custom UI), + orphan `serve` row
+            for pageName, sections in pairs(LAYOUT) do
+                local tab = getTab(pageName)
+                for _, section in ipairs(sections) do
+                    local sec = tab:Section({Title = section[1], Opened = true})
+                    for _, id in ipairs(section[2]) do
+                        featureToggle(sec, FEATURES[id])
+                    end
+                    if pageName == "Karinderya" and section[1] == "Cooking and serving" then
+                        featureToggle(sec, FEATURES.serve)   -- v104: serve was orphaned in the custom UI (counted/toggled by All-features but no row)
+                    end
+                    local ids = section[2]
+                    livePara(sec, "Status", function()
+                        local lines = {}
+                        for _, id in ipairs(ids) do
+                            local f = FEATURES[id]
+                            lines[#lines + 1] = f.title .. ": " .. tostring(f.getText())
+                        end
+                        return table.concat(lines, "\n")
+                    end)
+                end
+            end
+
+            -- Spot extras: layout modes
+            do
+                local spot = getTab("Karinderya")
+                local sec = spot:Section({Title = "Layout modes (tables and chairs)", Opened = true})
+                livePara(sec, "Layout status", function()
+                    local info = stats.layout
+                    return "Status: " .. info.status .. "\nLast: " .. (info.last ~= "" and info.last or "-") .. "\nBackups and log: Karinderya_AutoQuest/layout/"
+                end)
+                local function layoutBtn(text, desc, fn)
+                    sec:Button({Title = text, Desc = desc, Callback = function()
+                        if api.Layout.IsBusy() then notify("Layout", "A layout run is already active") return end
+                        task.spawn(function()
+                            local okL, msg = fn()
+                            if uiAlive then notify("Layout", (okL and "Done: " or "Failed: ") .. tostring(msg)) end
+                        end)
+                    end})
+                end
+                layoutBtn("Starter mode (lowest stats, saves a backup)", "Rebuilds the plot with the cheapest furniture", api.Layout.Starter)
+                layoutBtn("Restore saved layout", "Restores the last saved layout snapshot", api.Layout.Restore)
+                layoutBtn("Equip best furniture (max luck and tips)", "Highest luck/tip setup it can build", api.Layout.Best)
+            end
+
+            -- Quests extras
+            do
+                local quests = getTab("Quests")
+                livePara(quests, "Auto quests", function()
+                    return "Claims every finished quest and chest, switches on whatever the open quests need (serving, washing, ihaw, runaways, ang pao) and sweeps trash by hand for Trash quests. It switches those features off again when no open quest needs them, but never one that you switched on yourself."
+                end)
+                local optSec = quests:Section({Title = "Options", Opened = true})
+                local function questOption(title, field, hint)
+                    featureToggle(optSec, {
+                        id = "quest_" .. field,
+                        title = title,
+                        isOn = function() return CONFIG.AutoQuest[field] == true end,
+                        setOn = function(on) CONFIG.AutoQuest[field] = on and true or false end,
+                        getText = function() return hint end,
+                    })
+                end
+                questOption("Auto claim quests", "ClaimQuests", "claims a quest the moment it is finished")
+                questOption("Auto claim chests", "ClaimChests", "claims every chest whose weekly points are reached")
+                questOption("Auto do quests", "DoQuests", "starts serving, washing, ihaw, runaway and ang pao features for open quests")
+                questOption("Sweep trash for Trash quests", "CollectTrash", "walks to trash and holds the clean-up prompt, one trip at a time")
+                questOption("Buy ingredients for food quests", "UseGrocery", "also switches on Auto buy ingredients (spends Cash) for Serve, Dishes and Ihaw quests")
+                local curSec = quests:Section({Title = "Current quests", Opened = true})
+                livePara(curSec, "Quest list", function()
+                    local lines = stats.quest.lines
+                    if #lines == 0 then
+                        return api.AutoQuest.IsRunning() and "reading the quest list..." or "Auto quests are off. Switch them on above, or press the button below."
+                    end
+                    return table.concat(lines, "\n")
+                end)
+                livePara(curSec, "Trash status", function()
+                    local q = stats.quest
+                    local text = "Trash: " .. q.trashStatus .. " | collected " .. q.trash .. " | failed " .. q.trashFailed .. "\nLast: " .. (q.last ~= "" and q.last or "-")
+                    if q.features ~= "" then text = text .. "\nStarted by quests: " .. q.features end
+                    return text
+                end)
+                local claimBusy = false
+                curSec:Button({Title = "Claim everything now", Callback = function()
+                    if claimBusy then return end
+                    claimBusy = true
+                    task.spawn(function()
+                        local claimed, sawEvent = api.AutoQuest.ClaimNow()
+                        claimBusy = false
+                        if uiAlive then notify("Quests", sawEvent and ("Claimed " .. tostring(claimed)) or "No quest event is running") end
+                    end)
+                end})
+            end
+
+            -- Workers: reroll toggle + rarity dropdown + role checklist + wake bot
+            do
+                local workers = getTab("Workers")
+                local function windRarityOptions()
+                    local list, seen = {}, {}
+                    local function add(v)
+                        if type(v) == "string" and v ~= "" and not seen[v] then seen[v] = true; list[#list + 1] = v end
+                    end
+                    for rarity in pairs(stats.reroll.seenRarities or {}) do
+                        if RARITY_RANK[rarity] then add(rarity) end
+                    end
+                    for rarity in pairs(RARITY_RANK) do add(rarity) end
+                    if not RARITY_RANK[CONFIG.Reroll.Rarity] then CONFIG.Reroll.Rarity = "Mythical" end
+                    add(CONFIG.Reroll.Rarity)
+                    table.sort(list, function(a, b)
+                        local ra, rb = RARITY_RANK[a] or 0, RARITY_RANK[b] or 0
+                        if ra ~= rb then return ra > rb end
+                        return string.lower(a) < string.lower(b)
+                    end)
+                    return list
+                end
+                local function windRoleOptions()
+                    local list, seen = {}, {}
+                    local function add(v)
+                        if type(v) ~= "string" then return end
+                        v = string.match(v, "^%s*(.-)%s*$") or v
+                        if v == "" then return end
+                        local key = string.lower(v)
+                        if not seen[key] then seen[key] = true; list[#list + 1] = v end
+                    end
+                    if type(WorkerConfig.RoleOrder) == "table" then
+                        for _, r in ipairs(WorkerConfig.RoleOrder) do add(r) end
+                    end
+                    for role in pairs(CONFIG.Reroll.Roles) do add(role) end
+                    if stats.reroll.seenRoles then
+                        for role in pairs(stats.reroll.seenRoles) do add(role) end
+                    end
+                    if #list == 0 then
+                        for _, f in ipairs({"Assigner", "Dishwasher", "Server1F", "Server"}) do add(f) end
+                    end
+                    for _, role in ipairs(list) do
+                        local wanted = string.lower(role)
+                        for key in pairs(CONFIG.Reroll.Roles) do
+                            if type(key) == "string" and key ~= role and string.lower(key) == wanted then
+                                CONFIG.Reroll.Roles[role] = true
+                                CONFIG.Reroll.Roles[key] = nil
+                            end
+                        end
+                    end
+                    local rank = {}
+                    if type(WorkerConfig.RoleOrder) == "table" then
+                        for i, r in ipairs(WorkerConfig.RoleOrder) do
+                            if type(r) == "string" then rank[string.lower(r)] = i end
+                        end
+                    end
+                    table.sort(list, function(a, b)
+                        local ra, rb = rank[string.lower(a)], rank[string.lower(b)]
+                        if ra and rb then return ra < rb end
+                        if ra then return true end
+                        if rb then return false end
+                        return string.lower(a) < string.lower(b)
+                    end)
+                    return list
+                end
+                local function windRoleLabel(role)
+                    local entry = type(WorkerConfig.Roles) == "table" and WorkerConfig.Roles[role]
+                    local label = type(entry) == "table" and (entry.DisplayName or entry.Name)
+                    if type(label) == "string" and label ~= "" and string.lower(label) ~= string.lower(role) then
+                        return role .. "  -  " .. label
+                    end
+                    return role
+                end
+                local rerollSec = workers:Section({Title = "Worker reroll", Opened = true})
+                featureToggle(rerollSec, FEATURES.reroll)
+                rerollSec:Dropdown({
+                    Title = "Rarity to roll and hire",
+                    Values = windRarityOptions(),
+                    Value = CONFIG.Reroll.Rarity,
+                    Callback = function(sel)
+                        CONFIG.Reroll.Rarity = tostring(sel)
+                        task.spawn(function() pcall(fetchPool) end)
+                    end,
+                })
+                livePara(rerollSec, "Rarity note", function()
+                    return "Choose another rarity from the list. The reroller keeps rolling until a "
+                        .. tostring(CONFIG.Reroll.Rarity) .. " worker is in the pool, then hires it into the first free ticked role. "
+                        .. "Every ticked role is filled again when its shift ends."
+                end)
+                local roleSec = workers:Section({Title = "Roles to hire", Opened = true})
+                local roleNames = windRoleOptions()
+                for _, role in ipairs(roleNames) do
+                    local el = roleSec:Toggle({
+                        Title = windRoleLabel(role),
+                        Value = CONFIG.Reroll.Roles[role] == true,
+                        Callback = function(state)
+                            if state then CONFIG.Reroll.Roles[role] = true else CONFIG.Reroll.Roles[role] = nil end
+                        end,
+                    })
+                    roleSync[#roleSync + 1] = {el = el, role = role}
+                end
+                roleSec:Button({Title = "Tick all roles", Callback = function()
+                    for _, role in ipairs(roleNames) do CONFIG.Reroll.Roles[role] = true end
+                    for _, rs in ipairs(roleSync) do if type(rs.el.Set) == "function" then pcall(function() rs.el:Set(true) end) end end
+                end})
+                roleSec:Button({Title = "Untick all roles", Callback = function()
+                    for role in pairs(CONFIG.Reroll.Roles) do CONFIG.Reroll.Roles[role] = nil end
+                    for _, rs in ipairs(roleSync) do if type(rs.el.Set) == "function" then pcall(function() rs.el:Set(false) end) end end
+                end})
+                roleSec:Button({Title = "Refresh roles", Desc = "Re-reads the live waiting pool (new roles appear after a reload of this panel)", Callback = function()
+                    pcall(fetchPool)
+                    notify("Workers", "Pool refreshed. Newly seen roles appear next time you switch tabs/reload.")
+                end})
+                local wakeSec = workers:Section({Title = "Wake bot", Opened = true})
+                featureToggle(wakeSec, FEATURES.wake)
+            end
+
+            -- Outdoors extras: trident scope + wait spot
+            do
+                local outdoors = getTab("Outdoors")
+                local sec = outdoors:Section({Title = "Runaway catching", Opened = true})
+                local scopeMap = {own = "My karinderya", own_hired = "Mine + hired", all = "Whole server"}
+                local scopeBack = {["My karinderya"] = "own", ["Mine + hired"] = "own_hired", ["Whole server"] = "all"}
+                sec:Dropdown({
+                    Title = "Catch runaways from",
+                    Values = {"My karinderya", "Mine + hired", "Whole server"},
+                    Value = scopeMap[api.Trident.GetScope()] or "My karinderya",
+                    Callback = function(sel) if scopeBack[sel] then pcall(api.Trident.SetScope, scopeBack[sel]) end end,
+                })
+                livePara(sec, "Scope note", function()
+                    local scope = api.Trident.GetScope()
+                    if scope == "own" then return "Only runaways that escaped from the karinderya you own." end
+                    if scope == "own_hired" then return "Runaways from your own karinderya and from the one you are hired at." end
+                    return "Every runaway in the server, nearest first."
+                end)
+                local spotSec = outdoors:Section({Title = "Throw wait spot", Opened = true})
+                livePara(spotSec, "Wait spot", function()
+                    return CONFIG.Trident.WaitPosition and "A wait spot is saved. Use the button below to move it." or "No wait spot saved yet."
+                end)
+                spotSec:Button({Title = "Set / move wait spot here", Callback = function()
+                    local pos = api.Trident.SetWaitPosition()
+                    notify("Wait spot", pos and "Wait spot saved" or "No character")
+                end})
+                spotSec:Button({Title = "Clear wait spot", Callback = function()
+                    api.Trident.ClearWaitPosition()
+                    notify("Wait spot", "Cleared")
+                end})
+            end
+
+            -- Events extras: swing settings
+            do
+                local events = getTab("Events")
+                local sec = events:Section({Title = "Swing settings", Opened = true})
+                local X = CONFIG.Events.Xmas
+                local function resetTuner() pcall(function() api.Events.Xmas.ResetTuner() end) end
+                local methodMap = {auto = "Auto", fast = "Direct", native = "Game"}
+                local methodBack = {Auto = "auto", Direct = "fast", Game = "native"}
+                sec:Dropdown({
+                    Title = "Swing method",
+                    Values = {"Auto", "Direct", "Game"},
+                    Value = methodMap[X.Method] or "Auto",
+                    Callback = function(sel) if methodBack[sel] then X.Method = methodBack[sel]; resetTuner() end end,
+                })
+                local regionMap = {learn = "Everywhere", game = "Game box", radius = "Radius*"}
+                local regionBack = {Everywhere = "learn", ["Game box"] = "game", ["Radius*"] = "radius"}
+                sec:Dropdown({
+                    Title = "Hit region",
+                    Values = {"Everywhere", "Game box", "Radius*"},
+                    Value = regionMap[X.Region] or "Everywhere",
+                    Callback = function(sel) if regionBack[sel] then X.Region = regionBack[sel] end end,
+                })
+                sec:Dropdown({
+                    Title = "Auto-tune interval",
+                    Values = {"On", "Off"},
+                    Value = X.AutoTune and "On" or "Off",
+                    Callback = function(sel) X.AutoTune = (sel == "On"); resetTuner() end,
+                })
+                local elSwing = sec:Slider({
+                    Title = "Swing interval (s)",
+                    Value = {Min = X.MinInterval, Max = X.MaxInterval, Default = X.SwingInterval},
+                    Step = 0.02,
+                    Callback = function(v) X.SwingInterval = v; resetTuner() end,
+                })
+                -- v104: sync registration removed (fought drags)
+                local elReach = sec:Slider({
+                    Title = "Reach (radius mode)",
+                    Value = {Min = 4, Max = 30, Default = X.Reach},
+                    Step = 1,
+                    Callback = function(v) X.Reach = v end,
+                })
+                -- v104: sync registration removed (fought drags)
+                local elHits = sec:Slider({
+                    Title = "Goblins per swing",
+                    Desc = "Most useful ones are hit first",
+                    Value = {Min = 5, Max = 150, Default = X.MaxHitsPerSwing},
+                    Step = 5,
+                    Callback = function(v) X.MaxHitsPerSwing = v end,
+                })
+                -- v104: sync registration removed (fought drags)
+                livePara(sec, "Fight status", function()
+                    local x = stats.xmas
+                    return string.format("Path %s | interval %.2fs | Hit delay %.2fs | goblins alive %d | most in one swing %d. "
+                        .. "The direct path is judged by the goblins' HP; Auto falls back to the game's own swing when nothing takes damage.\nDistance bands (studs) the server took hits from: %s",
+                        x.path, x.interval, x.hitDelay, x.alive, x.maxBox, api.Events.Xmas.RingText())
+                end)
+            end
+
+            -- Shop categories: auto-buy toggle + multi-select checklist per category
+            do
+                local shopTab = getTab("Shop")
+                local function shopTextWind(category, hint)
+                    local module = api.Shop[category]
+                    if not module.IsSelected() then return hint end
+                    local s = stats.shop[category]
+                    local text = s.status
+                    if s.bought > 0 or s.failed > 0 then
+                        text = text .. " | bought " .. s.bought .. " | spent " .. formatNumber(s.spent) .. " | failed " .. s.failed
+                    end
+                    if s.failed > 0 and s.last ~= "" then text = text .. " | " .. s.last end
+                    return text
+                end
+                for _, cat in ipairs({{"Tables", "tables"}, {"Chairs", "chairs"}, {"Paints", "paints"}, {"Materials", "materials"}}) do
+                    local category, plural = cat[1], cat[2]
+                    local module = api.Shop[category]
+                    local sec = shopTab:Section({Title = category, Opened = true})
+                    local hint = "buys only the " .. plural .. " ticked below (spends Cash)"
+                    featureToggle(sec, {
+                        id = plural .. "sel",
+                        title = "Auto buy selected " .. plural,
+                        isOn = function() return module.IsSelected() end,
+                        setOn = function(on) module.SetSelected(on) end,
+                        getText = function() return shopTextWind(category, hint) end,
+                    })
+                    livePara(sec, category .. " status", function() return shopTextWind(category, hint) end)
+                    local items = module.ListItems()
+                    local names, selected = {}, {}
+                    for _, item in ipairs(items) do
+                        names[#names + 1] = item.Name
+                        if module.IsItem(item.Key) then selected[#selected + 1] = item.Name end
+                    end
+                    local dd = sec:Dropdown({
+                        Title = "Choose " .. plural,
+                        Desc = "Ticked items only are bought",
+                        Values = names,
+                        Value = selected,
+                        Multi = true,
+                        Callback = function(sel)
+                            local set = {}
+                            if type(sel) == "table" then
+                                for _, n in ipairs(sel) do set[n] = true end
+                            end
+                            for _, item in ipairs(items) do
+                                module.SetItem(item.Key, set[item.Name] == true)
+                            end
+                        end,
+                    })
+                    shopSync[#shopSync + 1] = {el = dd, module = module, items = items}   -- v104: stale-selection sync
+                    sec:Button({Title = "Tick all " .. plural, Callback = function()
+                        module.SelectAll()
+                        if dd and type(dd.Set) == "function" then pcall(function() dd:Set(names) end) end
+                    end})
+                    sec:Button({Title = "Untick all " .. plural, Callback = function()
+                        module.ClearSelection()
+                        if dd and type(dd.Set) == "function" then pcall(function() dd:Set({}) end) end
+                    end})
+                end
+            end
+
+            -- Admin extras: explainer + buy-now buttons
+            do
+                local admin = getTab("Admin Abuse")
+                livePara(admin, "Rain events and deal buyers", function()
+                    return "Ang Pao Rain and Gift Rain are admin events. While one runs, the collector jumps to every landed ang pao or gift, collects it and puts you back. Gift Rain rewards are confirmed for you.\n\nThe deal buyers watch three separate places: Piso Deals (the Piso event, PisoRemotes), the regular Shop (all six categories, including the Tiles P1 Sale) and the Marcus merchant event. Each one buys every item priced from P1 up to P99."
+                end)
+                local dealSec = admin:Section({Title = "Deal buyers", Opened = true})
+                local function buyBtn(title, buyFn)
+                    local busy = false
+                    dealSec:Button({Title = title, Callback = function()
+                        if busy then return end
+                        busy = true
+                        task.spawn(function()
+                            local bought, failed, note = buyFn()
+                            busy = false
+                            if uiAlive then notify("Deal buyer", note or ("Bought " .. tostring(bought) .. (failed and failed > 0 and (", failed " .. failed) or ""))) end
+                        end)
+                    end})
+                end
+                buyBtn("Buy Piso Deals now", api.AdminAbuse.Piso.BuyNow)
+                buyBtn("Buy Shop deals now", api.AdminAbuse.ShopDeals.BuyNow)
+                buyBtn("Buy Merchant deals now", api.AdminAbuse.MerchantDeals.BuyNow)
+            end
+
+            -- Tools: actions, anti-AFK, movement sync, window size, tuning
+            do
+                local tools = getTab("Tools")
+                local actSec = tools:Section({Title = "Actions", Opened = true})
+                actSec:Button({Title = "Stop all features", Callback = function()
+                    api.StopAll()
+                    notify("Stopped", "Everything stopped")
+                end})
+                actSec:Button({Title = "Copy recent log to clipboard", Callback = function()
+                    if type(setclipboard) ~= "function" then notify("Clipboard", "setclipboard is missing in this executor") return end
+                    setclipboard(#stats.log > 0 and table.concat(stats.log, "\n") or "(log is empty)")
+                    notify("Clipboard", "Copied")
+                end})
+                actSec:Button({Title = "Unload helper (stops everything, removes this window)", Color = Color3.fromRGB(190, 62, 62), Callback = function()
+                    task.defer(api.Destroy)
+                end})
+                local afkSec = tools:Section({Title = "Anti-AFK", Opened = true})
+                featureToggle(afkSec, {
+                    id = "antiafk",
+                    title = "Anti-AFK (cannot be disconnected for idling)",
+                    isOn = function() return api.AntiAFK.IsRunning() end,
+                    setOn = function(on) if on then api.AntiAFK.Start() else api.AntiAFK.Stop() end end,
+                    getText = function()
+                        local a = stats.antiAfk
+                        return string.format("%s | nudges %d | every %ds", a.status, a.nudges, math.max(tonumber(CONFIG.AntiAFK.Interval) or 30, 5))
+                    end,
+                })
+                local syncSec = tools:Section({Title = "Movement sync", Opened = true})
+                featureToggle(syncSec, {
+                    id = "syncguard",
+                    title = "Hide 'Movement is still syncing' popups",
+                    isOn = function() return stats.syncGuard.hidePopups end,
+                    setOn = function(on) stats.syncGuard.hidePopups = on and true or false end,
+                    getText = function()
+                        local g = stats.syncGuard
+                        local text = string.format("server refusals %d | popups hidden %d | extra wait +%.2fs", g.rejected, g.hidden, g.Extra())
+                        local parts = {}
+                        for owner, n in pairs(g.byOwner) do parts[#parts + 1] = {owner, n} end
+                        table.sort(parts, function(x, y) return x[2] > y[2] end)
+                        for i = 1, math.min(3, #parts) do
+                            text = text .. (i == 1 and " | during: " or ", ") .. parts[i][1] .. " " .. parts[i][2]
+                        end
+                        return text
+                    end,
+                })
+                featureToggle(syncSec, {
+                    id = "servehome",
+                    title = "Serve: go home when 'Movement is still syncing'",
+                    isOn = function() return CONFIG.Kitchen.HomeOnRefuse == true end,
+                    setOn = function(on) CONFIG.Kitchen.HomeOnRefuse = on and true or false end,
+                    getText = function()
+                        local n = stats.kitchenNav
+                        return string.format("home trips %d | went through %d | still refused %d", n.homeTrips, n.homeOk, n.homeFail)
+                    end,
+                })
+                featureToggle(syncSec, {
+                    id = "naturalstand",
+                    title = "Serve: pick dishes up from the floor, not hovering above them",
+                    isOn = function() return CONFIG.Kitchen.NaturalStand == true end,
+                    setOn = function(on) CONFIG.Kitchen.NaturalStand = on and true or false end,
+                    getText = function()
+                        local n = stats.kitchenNav
+                        return string.format("floor stops %d | no floor found (old hover) %d", n.floorStops, n.fallbackStops)
+                    end,
+                })
+                featureToggle(syncSec, {
+                    id = "serveland",
+                    title = "Serve: stand on the floor at tables, stay put when already in reach",
+                    isOn = function() return CONFIG.Kitchen.LandOnFloor == true end,
+                    setOn = function(on)
+                        CONFIG.Kitchen.LandOnFloor = on and true or false
+                        CONFIG.Kitchen.StayIfInReach = on and true or false
+                    end,
+                    getText = function()
+                        local n = stats.kitchenNav
+                        return string.format("on floor %d | old hover %d | stayed put %d | in-place retries %d (ok %d, home trip still needed %d) | prompts parked %d",
+                            n.landStops, n.hoverStops, n.stayStops, n.inPlaceTries, n.inPlaceOk, n.inPlaceFail, n.skipped)
+                    end,
+                })
+                local winSec = tools:Section({Title = "Window", Opened = true})
+                -- v104 window-size FIX (was busted): (1) the sliderSync loop called el:Set(uiScale.Scale) every 0.5s,
+                -- but uiScale only updates in this Callback (on release) - the loop snapped the thumb back mid-drag.
+                -- Sliders are now NOT sync-registered (they are the source of truth for their own value).
+                -- (2) windWindow:SetSize fought WindUI's internal sizing; a UIScale on the live window frame is the
+                -- proven smooth path (external Size sets stick, UIScale multiplies cleanly - verified live 800x600@1.3x=1040x780).
+                local winFrameCache = nil
+                local function windMainFrame()
+                    if winFrameCache and winFrameCache.Parent then return winFrameCache end
+                    local roots2 = {}
+                    local okH2, hui2 = pcall(function() return gethui() end)
+                    if okH2 and hui2 then roots2[#roots2 + 1] = hui2 end
+                    roots2[#roots2 + 1] = game:GetService("CoreGui")
+                    for _, root in ipairs(roots2) do
+                        local wg = root:FindFirstChild("WindUI")
+                        local win = wg and wg:FindFirstChild("Window")
+                        if win then
+                            for _, c in ipairs(win:GetChildren()) do
+                                if c:IsA("Frame") and c.AbsoluteSize.X >= 500 then
+                                    winFrameCache = c
+                                    return c
+                                end
+                            end
+                        end
+                    end
+                    return nil
+                end
+                winSec:Slider({
+                    Title = "Window size",
+                    Desc = "Scales the whole window",
+                    Value = {Min = 0.7, Max = 1.4, Default = uiScale.Scale or 1},
+                    Step = 0.1,
+                    Callback = function(v)
+                        uiScale.Scale = v
+                        local mf = windMainFrame()
+                        if mf then
+                            local sc = mf:FindFirstChildOfClass("UIScale")
+                            if not sc then sc = Instance.new("UIScale"); sc.Parent = mf end
+                            sc.Scale = v
+                        end
+                    end,
+                })
+                local tuneSec = tools:Section({Title = "Tuning (applies immediately)", Opened = true})
+                local function tuneSlider(title, desc, get, set, minV, maxV, step)
+                    local el = tuneSec:Slider({Title = title, Desc = desc, Value = {Min = minV, Max = maxV, Default = get()}, Step = step, Callback = function(v) set(v) end})
+                    -- v104: not sync-registered (loop fought drags - sliders are their own source of truth)
+                end
+                tuneSlider("Restock at (%)", "buy an ingredient when its stock is at or below this", function() return CONFIG.Grocery.BuyAtPercent end, function(v) CONFIG.Grocery.BuyAtPercent = v end, 5, 95, 5)
+                tuneSlider("Serve batch window (s)", "wait for dishes finishing within this time", function() return CONFIG.Kitchen.BatchWindow end, function(v) CONFIG.Kitchen.BatchWindow = v end, 0, 10, 0.5)
+                tuneSlider("Max dish wait (s)", "a finished dish is never left longer than this", function() return CONFIG.Kitchen.MaxDishWait end, function(v) CONFIG.Kitchen.MaxDishWait = v end, 1, 15, 0.5)
+                tuneSlider("Wash start delay (s)", "dishes wait this long so one trip washes a batch", function() return CONFIG.Wash.StartDelay end, function(v) CONFIG.Wash.StartDelay = v end, 0, 5, 0.5)
+                tuneSlider("Trident throw range", "only throw at runaways closer than this (game limit 60)", function() return CONFIG.Trident.ThrowRange end, function(v) CONFIG.Trident.ThrowRange = v end, 20, 60, 5)
+            end
+
+            -- live refresh: paragraphs + toggle/role sync (same 0.5s cadence family as the custom UI loop)
+            task.spawn(function()
+                while uiAlive and not isStale() do
+                    for _, lp in ipairs(liveParas) do
+                        local okT, txt = pcall(lp.fn)
+                        if okT then setPara(lp.el, txt) end
+                    end
+                    for _, ts in ipairs(toggleSync) do
+                        local want = ts.spec.isOn() and true or false
+                        if ts.last ~= want then
+                            ts.last = want
+                            if type(ts.el.Set) == "function" then pcall(function() ts.el:Set(want) end) end
+                        end
+                        -- v104 stale-text fix: toggle Desc was captured at build time (All-features forever showed "0 of 23 running" after autostart). Refresh it like the custom UI did.
+                        if type(ts.el.SetDesc) == "function" then
+                            local okD, txt = pcall(ts.spec.getText)
+                            if okD and txt ~= ts.lastDesc then
+                                ts.lastDesc = txt
+                                pcall(function() ts.el:SetDesc(txt) end)
+                            end
+                        end
+                    end
+                    for _, ss in ipairs(shopSync) do   -- v104: keep multi-dropdown selections in sync (Tick/Untick all, external changes)
+                        local want, parts = {}, {}
+                        for _, item in ipairs(ss.items) do
+                            if ss.module.IsItem(item.Key) then
+                                want[#want + 1] = item.Name
+                                parts[#parts + 1] = item.Name
+                            end
+                        end
+                        local key = table.concat(parts, "\31")
+                        if ss.lastKey ~= key then
+                            ss.lastKey = key
+                            if type(ss.el.Set) == "function" then pcall(function() ss.el:Set(want) end) end
+                        end
+                    end
+                    for _, ss in ipairs(sliderSync) do   -- v104: keep slider positions in sync with CONFIG
+                        local want = ss.get()
+                        if ss.last ~= want then
+                            ss.last = want
+                            if type(ss.el.Set) == "function" then pcall(function() ss.el:Set(want) end) end
+                        end
+                    end
+                    for _, rs in ipairs(roleSync) do
+                        local want = CONFIG.Reroll.Roles[rs.role] == true
+                        if rs.last ~= want then
+                            rs.last = want
+                            if type(rs.el.Set) == "function" then pcall(function() rs.el:Set(want) end) end
+                        end
+                    end
+                    task.wait(0.5)
+                end
+            end)
+            print("[KarinderyaWorkers] UI: WindUI loaded (full parity build)")
+        end)
+        if okWind then
+            for _, conn in ipairs(uiConnections) do pcall(function() conn:Disconnect() end) end
+            uiConnections = {}
+            if uiGui then pcall(function() uiGui:Destroy() end); uiGui = nil end
+            -- v104: mini floating restore button. WindUI only shows its native pill when hidden through its
+            -- OWN toggle/minimize paths; hiding via other routes (or a desynced internal state) leaves no
+            -- affordance but the RightShift key. This button shows whenever the main window is hidden AND
+            -- WindUI's native pill is not already showing (never duplicated), and restores the window.
+            do
+                -- PlayerGui first: gethui containers report a 0x0 AbsoluteSize, which broke the
+                -- bottom-right scale anchoring (button spawned top-left in live testing).
+                local floatParent = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+                if not floatParent then
+                    local okP, huiParent = pcall(function() return (gethui and gethui()) or game:GetService("CoreGui") end)
+                    floatParent = (okP and huiParent) or LocalPlayer:WaitForChild("PlayerGui")
+                end
+                local fgui = Instance.new("ScreenGui")
+                fgui.Name = "KarinderyaFloat"
+                fgui.ResetOnSpawn = false
+                fgui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+                fgui.IgnoreGuiInset = true
+                fgui.Enabled = false
+                fgui.Parent = floatParent
+                floatGui = fgui
+                local fbtn = Instance.new("TextButton")
+                fbtn.Name = "Restore"
+                fbtn.Size = UDim2.fromOffset(52, 52)
+                fbtn.Position = UDim2.new(1, -68, 1, -120)
+                fbtn.BackgroundColor3 = Color3.fromRGB(36, 32, 20)
+                fbtn.BorderSizePixel = 0
+                fbtn.Font = Enum.Font.GothamBlack
+                fbtn.TextSize = 22
+                fbtn.TextColor3 = Color3.fromRGB(245, 178, 66)
+                fbtn.Text = "K"
+                fbtn.AutoButtonColor = true
+                fbtn.Parent = fgui
+                local fcorner = Instance.new("UICorner")
+                fcorner.CornerRadius = UDim.new(0.5, 0)
+                fcorner.Parent = fbtn
+                local fstroke = Instance.new("UIStroke")
+                fstroke.Color = Color3.fromRGB(245, 178, 66)
+                fstroke.Thickness = 2
+                fstroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                fstroke.Parent = fbtn
+                local cachedMain, cachedPill, cachedGui = nil, nil, nil
+                local function findWindFrames()
+                    if cachedMain and cachedMain.Parent then return cachedMain, cachedPill, cachedGui end
+                    local roots = {}
+                    local okH, hui2 = pcall(function() return gethui() end)
+                    if okH and hui2 then roots[#roots + 1] = hui2 end
+                    roots[#roots + 1] = game:GetService("CoreGui")
+                    for _, root in ipairs(roots) do
+                        local wg = root:FindFirstChild("WindUI")
+                        local win = wg and wg:FindFirstChild("Window")
+                        if win then
+                            local mf, pf = nil, nil
+                            for _, c in ipairs(win:GetChildren()) do
+                                if c:IsA("Frame") then
+                                    if c.AbsoluteSize.X >= 500 then mf = c else pf = c end
+                                end
+                            end
+                            if mf then
+                                cachedMain, cachedPill, cachedGui = mf, pf, wg
+                                return mf, pf, wg
+                            end
+                        end
+                    end
+                    return nil, nil, nil
+                end
+                local function windShown()
+                    local mf, pf, sg = findWindFrames()
+                    if not mf then return false end
+                    if sg and not sg.Enabled then return false end
+                    if mf.Visible then return true end
+                    if pf and pf.Visible then return true end   -- native pill already offers restore
+                    return false
+                end
+                local function restoreWind()
+                    if windWindow and type(windWindow.Toggle) == "function" then
+                        if pcall(function() windWindow:Toggle(true) end) then return end
+                    end
+                    local mf, pf, sg = findWindFrames()
+                    if sg then sg.Enabled = true end
+                    if mf then mf.Visible = true end
+                    if pf then pf.Visible = false end
+                end
+                table.insert(uiConnections, fbtn.MouseButton1Click:Connect(restoreWind))
+                -- drag the floating button anywhere (position memory is session-only, like the main window)
+                local fDrag, fDragInput, fStart, fOriginX, fOriginY = false, nil, nil, 0, 0
+                local function fView()
+                    local view = fgui.AbsoluteSize
+                    if view.X > 0 and view.Y > 0 then return view.X, view.Y end
+                    local cam = Workspace.CurrentCamera
+                    if cam then return cam.ViewportSize.X, cam.ViewportSize.Y end
+                    return 1280, 720
+                end
+                local function fTopLeft()
+                    local vx, vy = fView()
+                    local p = fbtn.Position
+                    return p.X.Scale * vx + p.X.Offset, p.Y.Scale * vy + p.Y.Offset
+                end
+                local function fPlace(x, y)
+                    local vx, vy = fView()
+                    x = math.clamp(x, 0, math.max(0, vx - 52))
+                    y = math.clamp(y, 0, math.max(0, vy - 52))
+                    fbtn.Position = UDim2.fromOffset(math.floor(x + 0.5), math.floor(y + 0.5))
+                end
+                table.insert(uiConnections, fbtn.InputBegan:Connect(function(input)
+                    if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+                    fDrag, fDragInput, fStart = true, input, input.Position
+                    fOriginX, fOriginY = fTopLeft()
+                end))
+                table.insert(uiConnections, UserInputService.InputChanged:Connect(function(input)
+                    if fDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input == fDragInput) then
+                        local delta = input.Position - fStart
+                        fPlace(fOriginX + delta.X, fOriginY + delta.Y)
+                    end
+                end))
+                table.insert(uiConnections, UserInputService.InputEnded:Connect(function(input)
+                    if fDrag and (input == fDragInput or input.UserInputType == Enum.UserInputType.MouseButton1) then
+                        fDrag = false
+                    end
+                end))
+                task.spawn(function()
+                    while uiAlive and not isStale() do
+                        fgui.Enabled = not windShown()
+                        task.wait(0.5)
+                    end
+                    if floatGui == fgui then floatGui = nil end
+                end)
+            end
+            return
+        end
+        if windWindow then pcall(function() windWindow:Destroy() end); windWindow = nil end
+        if floatGui then pcall(function() floatGui:Destroy() end); floatGui = nil end
+        if uiGui then uiGui.Enabled = U.StartVisible end   -- v104: unhide the custom chrome on fallback (it starts hidden when Library=="windui")
+        log("UI: WindUI failed (" .. tostring(windErr) .. "), falling back to built-in UI")
     end
 
     -- Events tab: swing settings for the goblin fight
