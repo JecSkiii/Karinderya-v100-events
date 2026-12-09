@@ -286,7 +286,8 @@ local CONFIG = {
         MovementTimeout = 5,       -- seconds to wait for a free movement turn before skipping
         ActionGap = 0.15,          -- pause between two fired cooking actions (chops are capped at 8/s by the game)
         StirGap = 0.4,             -- minimum seconds between two Stir actions (the game caps stirs at 3/s)
-        CookStirGap = 0.75,        -- seconds between Stir actions while a Cook step runs (food burns if left alone)
+        CookStirGap = 0.45,        -- seconds between Stir actions while a Cook step runs (food burns if left alone). v102: was 0.75 - ManualCookingConfig.Burn Grace is only 4s at heat 3 / 7s at heat 2, and interleaves/loop latency ate the margin; game stir cap is 3/s so 0.45s stays legal
+        CookExactHeat = true,      -- v102: during Cook steps set heat to exactly MinHeat (preceding Heat steps often leave HIGH=3: burn 11/s, grace 4s; at MinHeat burn is 3-6/s with 7-10s grace - slower step, far less burn toward the 70 scorch threshold). false = old at-least-MinHeat behaviour
         StepStall = 6.0,           -- re-send a step's actions when it has not advanced for this long
         MaxSessionSeconds = 200,   -- hard cap for one menu session; beyond this the session is discarded
         CarryTimeout = 15,         -- seconds to finish putting a finished pot down on the display
@@ -306,14 +307,17 @@ local CONFIG = {
         MinGifts = 1,             -- start a trip when at least this many gifts wait (the prompt text shows the count)
         StandOffset = Vector3.new(0, 3, 0), -- where to stand relative to the gift anchor (the prompt reaches 9 studs)
         SettleTime = 0.2,         -- pause after the hop so the server sees the new position
-        FireGap = 0.15,           -- pause after each gift
-        ConfirmTimeout = 2.0,     -- seconds to wait for SantaGiftOpened after a trigger
+        FireGap = 0.08,           -- pause after each gift (v101: was 0.15)
+        ConfirmTimeout = 1.0,     -- seconds to wait for SantaGiftOpened after a trigger (v101: was 2.0 - the event lands in well under 1s when it pays)
         TextSettle = 0.5,         -- longest wait for the prompt text to show the new count before the next trigger
         MaxClaimsPerTrip = 10,    -- the game keeps at most 10 gifts waiting (SantaGiftConfig.MaxGifts)
-        MovementTimeout = 4,      -- seconds to wait for the other movement features before skipping a turn
-        RetryDelay = 3.0,         -- pause after a trigger the gift ignored
-        Poll = 1.0,               -- seconds between looks at the gift prompt
+        MovementTimeout = 6,      -- seconds to wait for the other movement features before skipping a turn (v101: was 4 - gifts expire in 600s, better to queue than skip)
+        RetryDelay = 1.5,         -- pause after a trigger the gift ignored (v101: was 3.0)
+        Poll = 0.25,              -- seconds between looks at the gift prompt (v101: was 1.0 - claim latency is now dominated by the hop, not the poll)
         ReturnToOrigin = true,
+        TrackAngpao = true,       -- v101: accumulate ampao earned from SantaGiftOpened rewards into stats.santaGift.angpao
+        BurstFires = 1,           -- v102 duplicate-open TEST knob: fires per gift inside one trip (keep 1 unless testing - >1 bursts the same prompt to see if the server ever pays twice for one gift; the movement-locked trip positioning makes the test valid, unlike raw teleports which other loops snap back)
+        FurnitureAuditOnStart = true, -- v101: log placed tables/chairs + total stars on Start (measure the low-tier -> more-bubbles effect instead of guessing)
     },
     Grocery = {
         Enabled = true,
@@ -393,6 +397,8 @@ local CONFIG = {
         Xmas = {                   -- Protect the Christmas Tree: Candy Cane against the goblins
             Enabled = true,        -- session 24: on by default so the fight starts by itself and takes the character the moment goblins spawn (movement priority -1: only the Ang Pao Rain outranks it)
             WeaponName = "CandyCane", -- Backpack tool name, also the weapon key the game sends with every swing
+            PreferCaneV2 = true,     -- v103: CandyCane with CaneTier==2 attribute (the game's own marker) uses V2 mode: server-driven orbit attacks (Range 45, every 0.5s) kept alive by re-firing CandyCaneTwirl when the tool's TwirlAt lapses (Inspect 3.8s); V1 cane (tier 1) uses the normal swing path
+            ClusterFollow = true,    -- v103: follow target = goblin whose stand spot covers the most goblins in the swing box (or 45-stud orbit range for V2); false = old nearest-goblin follow
             Method = "auto",       -- auto = direct swing + hit messages, falls back to the game's own swing; fast = direct only; native = game's own swing only
             Region = "learn",      -- learn = hit goblins at any distance and learn from their HP which distances the server accepts, stand at the tree;
                                    -- game = the game's 8x6x10 box in front of you; radius = hit everything within Reach (unverified on the server)
@@ -535,7 +541,7 @@ local stats = {
     softdrink = {given = 0, failed = 0, status = "idle", last = ""},
     ihaw = {cooked = 0, failed = 0, status = "idle", last = ""},
     manualcook = {cooked = 0, failed = 0, served = 0, scooped = 0, bussed = 0, status = "idle", last = ""},
-    santaGift = {claimed = 0, failed = 0, status = "idle", last = ""},
+    santaGift = {claimed = 0, failed = 0, status = "idle", last = "", angpao = 0},   -- v101: angpao = total ampao paid by opened gifts this run
     grocery = {bought = 0, spent = 0, failed = 0, status = "idle", last = ""},
     garbage = {thrown = 0, failed = 0, trucks = 0, status = "idle"},
     wash = {trips = 0, washed = 0, failed = 0, status = "idle", counterSeen = false}, -- session 26: counterSeen=true once MayorsPermit_DishesWashed has ever moved (watchdog/counting trust it only then)
@@ -5279,7 +5285,7 @@ do
     --   RequiresLineOfSight false) with attribute SantaGiftOwner = the plot owner's UserId and ObjectText "Santa Gifts(<count>) â€¢ m:ss"
     --   the server ignores the prompt from far away (fireproximityprompt from 175 studs: no reward, count unchanged), so a claim needs a short hop
     --   a trigger from 1.7 studs paid out; the server answers on RS.Remotes.SantaGiftOpened (RemoteEvent) with (position, {Icon, Name, Amount})
-    --   SantaGiftConfig (RS.Modules): NPC SantaBubbles, LifetimeSeconds 300, MaxGifts 10, so gifts expire and are worth claiming promptly
+    --   SantaGiftConfig (RS.Modules): NPC SantaBubbles, AngpaoMin 10 / AngpaoMax 100 per gift, LifetimeSeconds 600 (was 300 in an earlier build), MaxGifts 10, so gifts expire and are worth claiming promptly. v101: claim loop tuned faster (Poll 0.25/FireGap 0.08/ConfirmTimeout 1.0), ampao earnings tracked in stats.santaGift.angpao, FurnitureReport() audits placed furniture for the low-tier-bubbles question (see module.FurnitureReport)
     -- So this feature goes through the shared movement lock like ihaw: hops next to the anchor, fires the prompt once per gift,
     -- confirms each claim by the SantaGiftOpened event, then puts the character back where it was.
     api.SantaGift = (function()
@@ -5365,7 +5371,7 @@ do
                     end
                 else
                     local openedBefore = giftOpened
-                    fireproximityprompt(prompt)
+                    for _ = 1, math.max(1, math.floor(G.BurstFires or 1)) do fireproximityprompt(prompt) end   -- v102: BurstFires>1 = duplicate-open race test (default 1 = normal claim)
                     local waited = 0
                     while waited < G.ConfirmTimeout and giftOpened == openedBefore and prompt.Parent do
                         task.wait(0.03)
@@ -5439,10 +5445,56 @@ do
             end
         end
 
+        -- v101: placed-furniture audit (tables/chairs by template + total stars from TableConfig/ChairConfig).
+        -- Bubble-farm context: SantaBubbles is a weighted NPC-pool entry (NPCConfig Weight=100, the highest) and gifts pay 10-100 ampao (SantaGiftConfig, lifetime now 600s, max 10 waiting).
+        -- The server spawner is not in client scripts, so WHY low-tier furniture seemed to draw more bubbles is unproven server-side; the leading hypotheses are (a) more placed tables/chairs = more seats = more NPC spawn rolls per hour, and (b) low RunawayReduction/TipChanceBonus furniture turns customers over faster, again more rolls.
+        -- This report only measures your setup; run A/B sessions (all-1-star many tables vs fewer high-star) and compare stats.santaGift.claimed/hour + angpao/hour.
+        function module.FurnitureReport()
+            local plot = getPlot()
+            if not plot then return "furniture audit: no plot found" end
+            local function loadCfg(modName)
+                local ok, cfg = pcall(function()
+                    return require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild(modName))
+                end)
+                return ok and cfg or nil
+            end
+            local TC, CC = loadCfg("TableConfig"), loadCfg("ChairConfig")
+            local function starsOf(cfg, key)
+                if type(cfg) ~= "table" then return nil end
+                local c = nil
+                if type(cfg.Get) == "function" then local ok, got = pcall(cfg.Get, key); if ok then c = got end end
+                if c == nil then c = cfg[key] end
+                return type(c) == "table" and type(c.Stars) == "number" and c.Stars or nil
+            end
+            local tCount, tStars, cCount, cStars = 0, 0, 0, 0
+            local names = {}
+            for _, d in ipairs(plot:GetDescendants()) do
+                if d.Name == "CurrentTable" and d:IsA("Folder") then
+                    for _, ch in ipairs(d:GetChildren()) do
+                        tCount += 1
+                        local s = starsOf(TC, ch.Name)
+                        if s then tStars += s end
+                        names[#names + 1] = "T:" .. ch.Name .. "(" .. tostring(s or "?") .. "*)"
+                    end
+                elseif d.Name == "CurrentChair" and d:IsA("Folder") then
+                    for _, ch in ipairs(d:GetChildren()) do
+                        cCount += 1
+                        local s = starsOf(CC, ch.Name)
+                        if s then cStars += s end
+                        names[#names + 1] = "C:" .. ch.Name .. "(" .. tostring(s or "?") .. "*)"
+                    end
+                end
+            end
+            local text = string.format("furniture audit: %d table(s) %d stars, %d chair(s) %d stars | %s", tCount, tStars, cCount, cStars, table.concat(names, ", "))
+            log(text)
+            return text
+        end
+
         function module.Start()
             if giftRunning then
                 return
             end
+            if CONFIG.SantaGift.FurnitureAuditOnStart then pcall(module.FurnitureReport) end   -- v101
             local event = Remotes:FindFirstChild("SantaGiftOpened")
             if not (event and event:IsA("RemoteEvent")) then
                 stats.santaGift.status = "unavailable: SantaGiftOpened remote not found"
@@ -5457,6 +5509,12 @@ do
                 stats.santaGift.claimed += 1
                 if type(reward) == "table" then
                     stats.santaGift.last = "+" .. tostring(reward.Amount) .. " " .. tostring(reward.Name)
+                    if CONFIG.SantaGift.TrackAngpao and type(reward.Amount) == "number" then   -- v101: ampao earnings tracker (reward names follow SantaGiftConfig AngpaoMin/Max)
+                        local nm = tostring(reward.Name):lower()
+                        if nm:find("angpao", 1, true) or nm:find("ampao", 1, true) then
+                            stats.santaGift.angpao += reward.Amount
+                        end
+                    end
                 end
             end)
             task.spawn(giftLoop, giftRun)
@@ -6155,7 +6213,9 @@ end
             end
         elseif kind == "Cook" then
             local minHeat = (step and step.MinHeat) or state.MinHeat or 2
-            if (state.Heat or 0) < minHeat and prog.heat ~= minHeat then
+            -- v102: cook at EXACTLY MinHeat when CookExactHeat is on. Burn rates/graces (ManualCookingConfig.Burn): heat1 3/s/10s, heat2 6/s/7s, heat3 11/s/4s, scorch at 70 - the preceding Heat step frequently leaves heat 3, which burned food during any pause. prog.heat prevents resends within the step.
+            local exactHeat = CONFIG.ManualCook.CookExactHeat ~= false
+            if ((state.Heat or 0) < minHeat or (exactHeat and (state.Heat or 0) ~= minHeat)) and prog.heat ~= minHeat then
                 prog.heat = minHeat
                 CookAction:FireServer("Heat", minHeat)
                 lastActionAt = now
@@ -6223,6 +6283,7 @@ end
                     seconds += (tonumber(step.Seconds) or 0) + 1.5
                 end
             end
+            if MC.CookExactHeat ~= false then seconds = 15 + (seconds - 15) * 1.6 end   -- v102: exact-MinHeat cooking is slower (CookRate 0.35/0.7 vs 1.0 at heat 3); give the session budget the same headroom so it is not discarded mid-step
             budget = math.max(budget, seconds)
         end
         local started, why = startSession(key)
@@ -6230,6 +6291,13 @@ end
             return false, why
         end
         local deadline = os.clock() + budget
+        -- v102: true while the current step is a stir-needing Cook step. While true the pan must NOT be left alone: the urgent-waiter pause (up to 6s), counter serve trips, dirty buss sweeps and rice interleaves all ran mid-Cook-step before and burned food (heat-3 grace is only 4s). Those now defer until the step completes (Cook steps are 6-15s of recipe time); hard event yields (rain/goblins, priority -1) still discard as before.
+        local function panNeedsStir()
+            local st = sessionState
+            if type(st) ~= "table" or st.NoStir == true then return false end
+            local s = stepOf(st)
+            return (st.Kind or (s and s.Kind)) == "Cook"
+        end
         local lastGuard = 0
         local lastRiceTry = -45 -- session 27: last rice-interleave attempt (spacing; a successful start blocks retries via riceCooking())
         while cooksActive(run) and sessionOpen and os.clock() < deadline do
@@ -6241,7 +6309,7 @@ end
                 end)
                 sessionOpen = false
                 return false, "yielded"
-            elseif stats.movementYield.shouldYield("manualcook", 1) then
+            elseif stats.movementYield.shouldYield("manualcook", 1) and not panNeedsStir() then   -- v102: never pause mid-Cook-step (up to 6s unattended = burned pan at heat 2/3); the sweep waits for the step to finish
                 -- session 25/30: map angpaos (0, collected first) or a wash (1) waiting: PAUSE without discarding (the session
                 -- survives a few seconds off-stove, like counter interleaves):
                 -- step aside, let the collector sweep, then resume the menu
@@ -6272,7 +6340,7 @@ end
                 -- interleave: serve a plated counter dish that appeared while
                 -- cooking (the session pauses; actions resume after), then
                 -- come back to the stove with the pan re-equipped
-                if sessionOpen and (counterDishPrompt() or heldSoftdrinkAccessory()) then
+                if sessionOpen and not panNeedsStir() and (counterDishPrompt() or heldSoftdrinkAccessory()) then   -- v102: no serve trips mid-Cook-step
                     if heldSoftdrinkAccessory() then
                         pcall(tryGiveSoftdrink, run)
                     end
@@ -6294,7 +6362,7 @@ end
                 -- thread then outranks this session (wash priority 1 < manualcook 3; loop-top pause) and
                 -- empties the sink before cooking resumes in earnest. Runs after the counter interleave in
                 -- the same tick (a held plate is already in hand - serve it first), before the rice one.
-                if sessionOpen and (heldDirtyAccessory() or findDirtyPrompt()) then
+                if sessionOpen and not panNeedsStir() and (heldDirtyAccessory() or findDirtyPrompt()) then   -- v102: no buss sweeps mid-Cook-step
                     setCookStatus(run, "bussing dirty dishes")
                     for _ = 1, 2 do
                         local bOk, bDone = pcall(bussTurn, run)
@@ -6323,7 +6391,7 @@ end
                 -- interleave in the same tick too), no waiter gate (cookKaninLoop yields internally to
                 -- wash/events and the loop-top pause handles priority), trigger = stock low OR the cooker
                 -- prompt is enabled right now, and yielded attempts retry in ~5s instead of 45s.
-                if sessionOpen and key == "MenuSilog" and not riceCooking()
+                if sessionOpen and not panNeedsStir() and key == "MenuSilog" and not riceCooking()   -- v102: no rice trips mid-Cook-step
                     and (kaninStock() < (MC.RiceBelow or 20) or (riceCooker() and riceCooker().Enabled))
                     and os.clock() - lastRiceTry >= 45 then
                     local ricePrompt = riceCooker()
@@ -10079,6 +10147,7 @@ end
 --     NPCRemotes.RunawaySwing:FireServer("CandyCane", guid); the animation's Hit marker then fires, for every goblin model whose parts overlap
 --     a box of size (8, 6, 10) centered 4 studs in front of HumanoidRootPart: ProtectXmasRemotes.Hit:FireServer(goblin, "melee", "CandyCane", guid)
 --   So one swing already hits every goblin inside the box; what limits the damage is how many goblins are in the box and how often a swing is accepted.
+--   v103: weapon resolution is V2 cane (tool attribute CaneTier==2) > V1 cane > best owned melee (GoldenPan/VIPPan/DevPan/GoldenSpatula/Pan/Spatula) so the fight works with NO cane owned (it previously idled forever on "no CandyCane in the Backpack"); swing/hit remotes send the resolved weapon's setup key. V2 keeps its Inspect/orbit attack alive via the CandyCaneTwirl remote + the tool's TwirlAt attribute (server-driven orbit hits, Range 45/Every 0.5 in MeleeWeaponConfig). Follow positioning is now cluster-based (stand spot covering the most goblins) instead of nearest-single-goblin. NOT live-verified against goblins in v103 (event was not running during the patch); watch stats.xmas.path/status + rings on the next invasion.
 -- NOT verified (server code cannot be read): the swing cooldown the server enforces, how far a hit may reach, and whether it takes a Hit sent in the
 --   same frame as its swing. The tuner measures this live from the goblins' HP attribute; "Auto" falls back to the game's own swing.
 -- The whole feature lives in this closure (no new main-scope locals: the main chunk is close to Luau's limit of 200).
@@ -10374,22 +10443,40 @@ do
         return look.X / len, look.Z / len
     end
 
-    local function equipCane(character, humanoid)
-        local held = character:FindFirstChild(XC.WeaponName)
-        if held and held:IsA("Tool") then
-            return held
-        end
+    -- v103: resolved weapon state (set by equipCane; read by swingOnce + the loop status)
+    local weaponKey, weaponTier, weaponLabel = XC.WeaponName, 1, XC.WeaponName
+    local twirlRemote = nil
+
+    local function findToolAnywhere(name)
+        local character = LocalPlayer.Character
+        local held = character and character:FindFirstChild(name)
+        if held and held:IsA("Tool") then return held end
         local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
-        local tool = backpack and backpack:FindFirstChild(XC.WeaponName)
-        if tool and tool:IsA("Tool") then
-            humanoid:EquipTool(tool)
-            task.wait(0.4) -- the game's Equipped handler needs this long to set the swing up
-            held = character:FindFirstChild(XC.WeaponName)
-            if held and held:IsA("Tool") then
-                return held
+        local tool = backpack and backpack:FindFirstChild(name)
+        if tool and tool:IsA("Tool") then return tool end
+        return nil
+    end
+
+    -- v103: CandyCane V2 (CaneTier==2, the marker the game's CandyCane module checks) first when PreferCaneV2, then V1 cane, then the best owned melee. Previously a missing cane meant no fight at all.
+    local function equipCane(character, humanoid)
+        local cane = findToolAnywhere(XC.WeaponName)
+        local tool, key, tier, label = cane, XC.WeaponName, 1, XC.WeaponName .. " V1"
+        if cane and XC.PreferCaneV2 ~= false and cane:GetAttribute("CaneTier") == 2 then
+            tier, label = 2, XC.WeaponName .. " V2 (orbit)"
+        end
+        if not tool then
+            for _, name in ipairs({"GoldenPan", "VIPPan", "DevPan", "GoldenSpatula", "Pan", "Spatula"}) do
+                local t = findToolAnywhere(name)
+                if t then tool, key, tier, label = t, name, 0, name .. " (no cane owned)"; break end
             end
         end
-        return nil
+        if not tool then return nil end
+        weaponKey, weaponTier, weaponLabel = key, tier, label
+        if tool.Parent ~= character then
+            humanoid:EquipTool(tool)
+            task.wait(0.4) -- the game's Equipped handler needs this long to set the swing up
+        end
+        return tool
     end
 
     local function pingSeconds()
@@ -10570,7 +10657,7 @@ do
         local delayS = XC.HitDelays[delayIndex] or 0
         S.hitDelay = delayS
         local guid = HttpService:GenerateGUID(false)
-        r.swing:FireServer(XC.WeaponName, guid)
+        r.swing:FireServer(weaponKey, guid)   -- v103: resolved weapon (CandyCane / Pan / Spatula...) instead of hardcoded cane
         local function sendHits()
             if not (xmasRunning and run == xmasRun) then
                 return
@@ -10578,7 +10665,7 @@ do
             for i = 1, #targets do
                 local model = targets[i].model
                 if model.Parent then
-                    r.hit:FireServer(model, "melee", XC.WeaponName, guid)
+                    r.hit:FireServer(model, "melee", weaponKey, guid)   -- v103: resolved weapon key
                     S.hitMsgs += 1
                 end
             end
@@ -10688,13 +10775,22 @@ do
             if not tool or tool.Parent ~= character then
                 tool = equipCane(character, humanoid)
                 if not tool then
-                    S.status = "no " .. XC.WeaponName .. " in the Backpack"
+                    S.status = "no melee weapon in the Backpack"   -- v103: cane preferred (V2>V1), any owned melee falls back
                     task.wait(1)
                     continue
                 end
                 character, humanoid, root = getCharacterParts()
                 if not root then
                     continue
+                end
+            end
+
+            -- v103: keep CandyCane V2's Inspect/orbit attack alive. The game tracks it via the tool's TwirlAt attribute (server time); re-fire the twirl remote when it lapses (Inspect.Seconds = 3.8 in MeleeWeaponConfig). Orbit hits (Range 45, Every 0.5s) are server-driven from there - positioning below keeps goblins inside that range.
+            if weaponTier == 2 and tool and tool.Parent == character then
+                local tw = tool:GetAttribute("TwirlAt")
+                if type(tw) ~= "number" or Workspace:GetServerTimeNow() - tw > 3.8 then
+                    twirlRemote = twirlRemote or Remotes:FindFirstChild("CandyCaneTwirl")
+                    if twirlRemote then pcall(function() twirlRemote:FireServer() end) end
                 end
             end
 
@@ -10721,31 +10817,60 @@ do
                 end
                 lastFollowPos[g.model] = {pos = Vector3.new(g.x, g.y, g.z), at = now}
             end
-            -- follow target: the goblin nearest the player, kept until it dies/leaves or a much closer one
-            -- appears after FollowRetargetGap (hysteresis, so the character doesn't thrash between goblins)
-            local nearest, nearestDist, curGoblin, curDist = nil, math.huge, nil, math.huge
+            -- follow target (v103 cluster scoring replaces nearest-only): the goblin whose stand spot
+            -- (FollowStandBehind behind it, facing its run direction) covers the most goblins in the swing
+            -- box - or, for CandyCane V2, within the 45-stud orbit range. Nearest-only stood behind one
+            -- goblin and whiffed the stream clustered beside it (single hits only). Hysteresis: switch only
+            -- on a clearly better spot (+2 coverage), a much closer goblin after the retarget gap, or death.
+            local function standScore(g)
+                local dx, dz = g.dirx or 0, g.dirz or 0
+                if dx == 0 and dz == 0 then
+                    local ax, az = g.x - root.Position.X, g.z - root.Position.Z
+                    local m = math.sqrt(ax * ax + az * az)
+                    if m > 0.1 then dx, dz = ax / m, az / m else dx, dz = 0, 1 end
+                end
+                local standDist = XC.FollowStandBehind or 3.5
+                local sx, sz = g.x - dx * standDist, g.z - dz * standDist
+                local score = 0
+                for _, o in ipairs(goblins) do
+                    if weaponTier == 2 then
+                        local ox, oz = o.x - sx, o.z - sz
+                        if ox * ox + oz * oz <= 45 * 45 and math.abs(o.y - g.y) <= 6 then score += o.w or 1 end
+                    elseif boxCovers(sx, g.y, sz, dx, dz, o.x, o.y, o.z) then
+                        score += o.w or 1
+                    end
+                end
+                return score
+            end
+            local nearest, nearestDist, curGoblin, curDist, curScore = nil, math.huge, nil, math.huge, nil
+            local bestGoblin, bestScore = nil, -1
             for _, g in ipairs(goblins) do
                 local d = (Vector3.new(g.x, g.y, g.z) - root.Position).Magnitude
+                local s = nil
+                if XC.ClusterFollow ~= false then s = standScore(g) end
                 if g.model == followTarget then
-                    curGoblin, curDist = g, d
+                    curGoblin, curDist, curScore = g, d, s
                 end
                 if d < nearestDist then
                     nearest, nearestDist = g, d
                 end
+                if s and s > bestScore then
+                    bestGoblin, bestScore = g, s
+                end
             end
             if nearest then
-                if followTarget ~= nearest.model
+                local want = bestGoblin or nearest
+                if followTarget ~= want.model
                     and (curDist == math.huge
+                        or (bestScore >= 0 and curScore ~= nil and bestScore >= curScore + 2)
                         or (now - followSince >= (XC.FollowRetargetGap or 1.5) and nearestDist < curDist * 0.6)
                         or nearestDist < 6) then
-                    followTarget = nearest.model
+                    followTarget = want.model
                     followSince = now
                 end
-                local tg = curGoblin or nearest
-                if tg.model == followTarget then
-                    -- keep following the locked goblin
-                else
-                    tg = nearest
+                local tg = curGoblin or want
+                if tg.model ~= followTarget then
+                    tg = want
                 end
                 if tg.dirx then
                     followDir = Vector3.new(tg.dirx, 0, tg.dirz)
@@ -10800,7 +10925,7 @@ do
                     swingOnce(run, r, tool, targets)
                 end
             end
-            S.status = string.format("fighting: %d goblins, %d in reach, %s swing every %.2fs", S.alive, S.boxNow, S.path, S.interval)
+            S.status = string.format("fighting (%s): %d goblins, %d in reach, %s swing every %.2fs", weaponLabel, S.alive, S.boxNow, S.path, S.interval)   -- v103: weapon shown in status
             task.wait(0.03)
         end
         finishFight()
