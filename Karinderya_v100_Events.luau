@@ -1,5 +1,37 @@
 -- Karinderya: Worker reroller (rarity dropdown + role checklist) + sleeping-worker wake bot (teleport only)
 -- v105 BUGFIX (user report: turned all features off + ampao on -> everything turned back on; want all features to run individually): the WindUI refresh loop programmatic-Set()s every toggle from spec.isOn() every 0.5s, INCLUDING the master "All features" toggle whose isOn is derived (runningCount()>0) and whose setOn(true) starts everything - enabling any single feature flipped runningCount 0->positive, the loop synced the master toggle to true, its callback fired and started all features. Fix: the master toggle is excluded from programmatic Set in the refresh loop (user-click only; its Desc still refreshes the live count). Individual-feature sync Sets are idempotent (setOn(want) where want==isOn()) and stay.
+-- v106 NEW FEATURE (user request): "Santa Bubbles only" (Quests tab, MANUAL ONLY like reroll - in FEATURE_ORDER for counting/sync but excluded from both All-features loops and never started by AutoQuest/Kitchen): polls GetCounterInfo; SantaBubbles fronts are seated via AssignNPC, every other front is turned away via RejectNPC:FireServer(NpcId, requestId) (verified live: CounterActionResult Success=true, queue advances). Runs fully independently of Auto assign.
+-- v107 (user request): turning Santa-only ON now auto-turns OFF Auto assign (api.Assign.Stop); the Auto quests (claim + do) feature is REMOVED from the UI (FEATURES entry, FEATURE_ORDER, Quests layout section and the AutoStart sweep; api.AutoQuest kept for API compatibility but unreachable from the UI) including its status line, and the Santa Bubbles row carries no description text.
+-- v108 (user request): removed the Auto quests description card from the Quests tab (both UIs); the single "All features" master is split into TWO mode masters - "All features (Simple mode)" (common + assign/serve/softdrink/ihaw) and "All features (Manual mode)" (common + manualcook/servedish/pickupdirty) - in both WindUI and custom UI. Reroll + Santa-only stay manual-only in both. Master OFF stops only that mode's exclusive kitchen set (shared utilities keep running).
+-- v109 (user correction of v108): the mode split belongs in the SIDEBAR as its own menus - new "Simple Mode" and "Manual Mode" tabs (TAB_NAMES) holding that mode's features (moved out of the Spot/Karinderya tab; wash listed in both) plus a per-tab "Auto all" master (FEATURES.simpleall/manualall, not in FEATURE_ORDER, excluded from programmatic sync). Home masters reverted to the single "All features" toggle.
+-- v110 (user report: mode Auto-alls "busted"): masters simpleall/manualall were excluded from the WindUI refresh sync, so their toggle visuals desynced from real feature state (AutoStart/API starts left them showing off; first click then fired the opposite). Fix: masters now sync under toggleSync._lock (programmatic Set never fires their Callback), so visuals always match reality while user clicks still drive setOn. ("all" keeps the v105 exclusion.)
+-- v110b: simpleall/manualall re-sync their WindUI toggle every 0.5s cycle under the lock (a one-time partial signal flip could otherwise leave the visual flipped forever, since change-gated sync never re-Sets an unchanged want).
+-- v110c: simpleall/manualall setOn now toggles from REAL feature state (ignores the toggle bool, which can desync from AutoStart/API starts) - a click always flips the actual set.
+-- v110d (user report: Auto-all "turned off immediately" on click): v110c reality-toggle was wrong for a master switch whose set AutoStart already turned on - a click with bool=true (turn ON) computed anyOn=true and stopped everything. Masters now respect the toggle bool again (start set on true, stop set on false); correctness relies on the v110b every-cycle locked re-sync keeping the visual == reality.
+-- v111 (user report: Auto-all clicks in mode tabs do nothing / log never fires): WindUI Toggle callbacks for simpleall/manualall never reach setOn (user clicks produced zero log lines), while Buttons in this UI are proven. Masters now render as BUTTONS in the WindUI LAYOUT loop (reality-targeted: click starts the set when off, stops it when on); custom UI keeps toggle rows (makeRow click passes not isOn(), bool-respecting setOn).
+-- v111c (user report): Auto wash kept running after either mode master was toggled off (masters start Wash on ON but never stopped it). Both masters' OFF now also stops Wash.
+-- v111d (user report: Wash stayed on after Simple master OFF): Serve's delivery loop can re-start Wash after the master's immediate Wash.Stop (race). Both masters' OFF now also re-stops Wash after 0.8s; Manual OFF also stops Serve (mirrors the servedish toggle).
+-- v111e (user report: spam-clicking Simple Auto-all sometimes leaves Wash off): the v111d delayed Wash re-stop fired even after re-enabling. Delayed stops now re-check set state at fire time and only stop Wash if the mode set is still off.
+-- v111f (user request): Auto ihaw row added to the Manual Mode tab (and included in the Manual Auto-all master start/stop/count, like Wash).
+-- v112 (user request): Santa-only is OFF by default (never in AutoStart) and turning All features ON now actively forces it OFF (both master loops Stop it first; it stays manual-opt-in via its own toggle, which in turn disables Auto assign).
+-- v113 (user request): Santa-only feature REMOVED (Quest tab entry, api.SantaOnly, stats, master guards). Replaced by a general NPC filter in Auto assign (both mode tabs): "Assign all NPCs" toggle + per-template checklist (NPCConfig.Types); when AssignAll is off, unchecked front templates are rejected via RejectNPC, checked ones assigned. ManualCook does not seat (api.Assign does in both modes), so one filter in assignLoop covers Simple + Manual.
+-- v114 (user report: NPC checklist too big, wrong place, wants search): per-template toggle rows (166) replaced in WindUI by ONE compact multi-dropdown (SearchBarEnabled) placed in the mode section right after the Auto-all master button and before the feature rows; the other tab's dropdown stays synced via the shopSync mechanism. Custom UI keeps toggle rows (injected at the same position).
+-- v115 (user request): NPC dropdown gains an "All" entry - selecting it checks every template, clicking it again (deselect) clears every template; shopSync mirrors All-selected state. Custom UI checklist gets the same "All" toggle row.
+-- v116 (user request: dropdown row stays highlighted after clicking a name/All): NPC dropdown Callback now closes the popup right after applying the selection (dd:Close() if present, else Escape key), so no highlight persists.
+-- v117 (user report: All click behavior): build-time dd:Select populate included only template names, so its Callback (no "All", allTrue) hit the clear-all branch and wiped the checklist; populate now includes "All" when fully selected. Dropdown Callback also logs selections for diagnosis.
+-- v118 (user report: All click behavior wrong): build-time dd:Select/init callbacks matched the "All clicked off -> clear all" branch and wiped the checklist (measured 0/166 after reload). Dropdown callbacks now plain-apply while populating=true (build only); user clicks get full All toggle semantics.
+-- v119 (user report: rows stay highlighted after clicking All/single name): WindUI renders a per-row "Highlight" ImageLabel for selected items; a watcher task now keeps every Highlight descendant of this dropdown's menu invisible (exits when the menu is destroyed).
+-- v121 (user report: highlights should be disabled all by default): NPC dropdown Highlight suppression switched from 0.3s polling to GetPropertyChangedSignal hooks per Highlight element (immediate, no flash on open), with a slow poll as backstop for newly created rows.
+-- v122 (user report: rows still highlighted / popup still open after clicking All): dropdown Close now deferred 0.05s (WindUI's own click handler reopens it if Close runs inside Callback), and the watcher also flattens row-button backgrounds (BackgroundTransparency locked to 1 via change hooks) so selected rows get no accent fill.
+-- v123 (user report: popup still open/highlighted after clicking All): selection close is now double-deferred (0.05s + 0.35s) to beat WindUI's post-Callback reopen toggle.
+-- v124 (user report: rows still highlighted after All click): selected-row accent is also carried by the row button's background IMAGE (ImageTransparency), not just BackgroundColor. Watcher now locks ImageTransparency=1 on dropdown row buttons too (change-hooked), leaving plain text rows.
+-- v124b: dropdown watcher also disables UIStroke outlines on row buttons (pill borders read as highlight).
+-- v125 (user report: highlight suppression made it worse): NPC dropdown highlight watcher REMOVED entirely (native WindUI row highlights restored) and the "All" pseudo-entry removed from the dropdown + shopSync + custom checklist All row; Callback is plain full-selection apply again (populating guard retained for build-time callbacks, close-on-pick retained).
+-- v126 (user request): NPC checklist now defaults to ALL UNCHECKED (disabled) instead of all-checked; removed the build-time all-true re-prefill that would undo it. Camera fix (user report: camera broken after goblin event): all three camera borrows (Wash glide, Trash, Rice) no longer save Scriptable as the restore type (a reload mid-trip poisoned savedCamera forever, leaving the camera stuck Scriptable); Xmas.Stop and StopAll now force-unstick Scriptable -> Custom as a safety net.
+-- v127 (user report: can't deselect the last NPC in the list): NPC multi-dropdown now sets AllowNone=true (empty selection allowed); earlier build crash attributed to it was actually the featureToggle adapter bug, since fixed.
+-- v128 (user request): "Auto assign customers" row removed from the Simple Mode tab (FEATURES.assign kept for masters/Home; seating still driven by Auto-all masters + ManualCook). Toggling either mode Auto-all OFF now also sets AssignFilter.AssignAll=false.
+-- v129 (user request): pressing either mode Auto-all ON also re-enables Assign-all-NPCs (symmetric with v128 OFF disabling it).
+-- v130 (user report: goblin fight ineffective, never positions mid-group to hit 3-5 at once like manual play): lock-step follow now drives movement from planSpot (per-goblin + 6-stud local-centroid centers x 8 facings for the swing box; radius-45 coverage for CandyCane V2 orbit) instead of v103 stand-behind-one-goblin scoring. Character lock-steps to the best-coverage spot facing the cluster.
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -320,6 +352,10 @@ local CONFIG = {
         BurstFires = 1,           -- v102 duplicate-open TEST knob: fires per gift inside one trip (keep 1 unless testing - >1 bursts the same prompt to see if the server ever pays twice for one gift; the movement-locked trip positioning makes the test valid, unlike raw teleports which other loops snap back)
         FurnitureAuditOnStart = true, -- v101: log placed tables/chairs + total stars on Start (measure the low-tier -> more-bubbles effect instead of guessing)
     },
+    AssignFilter = {
+        AssignAll = true,   -- v113: ON = assign every front NPC; OFF = assign only Templates-checked fronts, reject the rest (RejectNPC)
+        Templates = {},     -- v113: [TemplateName] = true to assign (prefilled all-true on first UI build)
+    },
     Grocery = {
         Enabled = true,
         -- every ingredient and softdrink in IngredientsConfig is kept stocked: refilled to its cap as soon as its stock is
@@ -539,7 +575,7 @@ local stats = {
     wake = {woken = 0, failed = 0, status = "idle"},
     angpao = {collected = 0, skipped = 0, status = "idle"},
     trident = {thrown = 0, swings = 0, caught = 0, failed = 0, ignored = 0, status = "idle", trace = {}},
-    kitchen = {assigned = 0, collected = 0, served = 0, trips = 0, failed = 0, status = "idle", assignStatus = "idle", serveStatus = "idle"},
+    kitchen = {assigned = 0, rejected = 0, collected = 0, served = 0, trips = 0, failed = 0, status = "idle", assignStatus = "idle", serveStatus = "idle"},
     softdrink = {given = 0, failed = 0, status = "idle", last = ""},
     ihaw = {cooked = 0, failed = 0, status = "idle", last = ""},
     manualcook = {cooked = 0, failed = 0, served = 0, scooped = 0, bussed = 0, status = "idle", last = ""},
@@ -4112,6 +4148,38 @@ local function assignLoop(run)
         HungSilog = {"Sinangag", "PritongItlog", "SilogHungarian", "Kanin"},
         PorkSilog = {"Sinangag", "PritongItlog", "SilogPorkchop", "Kanin"},
     }
+    local rejectRemote = CounterRemotes:FindFirstChild("RejectNPC") -- v113: NPC filter reject remote (resolved once per assign run)
+    local function filterRejects(front) -- v113: true when filter active (AssignAll off) and this template is unchecked
+        local F = CONFIG.AssignFilter
+        if not F or F.AssignAll == true then
+            return false
+        end
+        local tpl = front.TemplateName
+        if not tpl then
+            return false
+        end
+        return not (F.Templates and F.Templates[tpl] == true)
+    end
+    local function requestReject(run, front)
+        if not rejectRemote then
+            return false, "RejectNPC remote not found"
+        end
+        local request = {id = HttpService:GenerateGUID(false), npc = front.NpcId, replied = false}
+        pendingAssign = request
+        rejectRemote:FireServer(front.NpcId, request.id)
+        local waited = 0
+        while not request.replied and waited < K.AssignReplyTimeout and assignActive(run) do
+            task.wait(0.03)
+            waited += 0.03
+        end
+        if pendingAssign == request then
+            pendingAssign = nil
+        end
+        if not request.replied then
+            return false, "no answer from the server"
+        end
+        return request.success, request.message
+    end
     local lastCheck = 0
     local lastError = 0
     while assignActive(run) do
@@ -4131,6 +4199,16 @@ local function assignLoop(run)
                 setAssignStatus("waiting for customers")
             elseif npcBlocked[front.NpcId] and npcBlocked[front.NpcId] > now then
                 -- keep the reason shown by the previous attempt
+            elseif filterRejects(front) then
+                local okR, msgR = requestReject(run, front) -- v113: unchecked template -> turn away instead of seating
+                if okR then
+                    stats.kitchen.rejected += 1
+                    setAssignStatus("rejected " .. tostring(front.TemplateName))
+                    counterDirty = true
+                else
+                    npcBlocked[front.NpcId] = now + K.AssignRetryDelay
+                    setAssignStatus("reject refused: " .. tostring(msgR or "unknown"))
+                end
             elseif type(seats) ~= "table" or #seats == 0 then
                 setAssignStatus("waiting: no free seat")
             else
@@ -4700,6 +4778,8 @@ function api.Assign.Stop()
     end
     log("Auto assign stopped. seated=" .. stats.kitchen.assigned)
 end
+
+-- v113: Santa-only removed (superseded by the AssignFilter NPC checklist in both mode tabs).
 
 -- Serve: collects finished dishes and serves them to their tables (moves the character through the shared lock).
 function api.Serve.Start()
@@ -6559,7 +6639,7 @@ end
         end
         local fresh = false
         if not riceSavedCamera then
-            riceSavedCamera = {type = camera.CameraType, cframe = camera.CFrame}
+            riceSavedCamera = {type = camera.CameraType == Enum.CameraType.Scriptable and Enum.CameraType.Custom or camera.CameraType, cframe = camera.CFrame} -- v126 anti-poison (see wash/trash borrows)
             fresh = true
         end
         if not riceCamLastPose or (cf.Position - riceCamLastPose.Position).Magnitude > 0.5 then
@@ -9180,7 +9260,7 @@ do
             return
         end
         if not savedCamera then
-            savedCamera = {type = camera.CameraType, cframe = camera.CFrame}
+            savedCamera = {type = camera.CameraType == Enum.CameraType.Scriptable and Enum.CameraType.Custom or camera.CameraType, cframe = camera.CFrame} -- v126 anti-poison: never save Scriptable as the restore type
             camera.CameraType = Enum.CameraType.Scriptable
             if duration > 0 then
                 camTween = TweenService:Create(camera, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {CFrame = target})
@@ -10819,87 +10899,47 @@ do
                 end
                 lastFollowPos[g.model] = {pos = Vector3.new(g.x, g.y, g.z), at = now}
             end
-            -- follow target (v103 cluster scoring replaces nearest-only): the goblin whose stand spot
-            -- (FollowStandBehind behind it, facing its run direction) covers the most goblins in the swing
-            -- box - or, for CandyCane V2, within the 45-stud orbit range. Nearest-only stood behind one
-            -- goblin and whiffed the stream clustered beside it (single hits only). Hysteresis: switch only
-            -- on a clearly better spot (+2 coverage), a much closer goblin after the retarget gap, or death.
-            local function standScore(g)
-                local dx, dz = g.dirx or 0, g.dirz or 0
-                if dx == 0 and dz == 0 then
-                    local ax, az = g.x - root.Position.X, g.z - root.Position.Z
-                    local m = math.sqrt(ax * ax + az * az)
-                    if m > 0.1 then dx, dz = ax / m, az / m else dx, dz = 0, 1 end
-                end
-                local standDist = XC.FollowStandBehind or 3.5
-                local sx, sz = g.x - dx * standDist, g.z - dz * standDist
-                local score = 0
-                for _, o in ipairs(goblins) do
-                    if weaponTier == 2 then
-                        local ox, oz = o.x - sx, o.z - sz
-                        if ox * ox + oz * oz <= 45 * 45 and math.abs(o.y - g.y) <= 6 then score += o.w or 1 end
-                    elseif boxCovers(sx, g.y, sz, dx, dz, o.x, o.y, o.z) then
-                        score += o.w or 1
+            -- follow target (v130: planSpot-driven middle-of-group positioning replaces v103
+            -- stand-behind-one-goblin scoring, which chased the cluster edge and whiffed the
+            -- stream beside it. planSpot scores per-goblin + 6-stud local-centroid centers x
+            -- 8 facings (V1 swing box) or radius-45 coverage (V2 orbit); the character
+            -- lock-steps to the best-coverage spot, facing the covered cluster.)
+            local curDirX, curDirZ = 0, 1
+            if followDir then
+                curDirX, curDirZ = followDir.X, followDir.Z
+            end
+            local cur = {x = root.Position.X, y = root.Position.Y, z = root.Position.Z, dx = curDirX, dz = curDirZ}
+            local best = planSpot(goblins, cur, {mode = (weaponTier == 2) and "radius" or "game", reach = 45, maxAnchors = 60})
+            if best then
+                local faceDx, faceDz = best.dx, best.dz
+                if weaponTier == 2 then
+                    local nd, nx, nz = math.huge, nil, nil
+                    for _, o in ipairs(goblins) do
+                        local d2 = (o.x - best.px) ^ 2 + (o.z - best.pz) ^ 2
+                        if d2 < nd then
+                            nd, nx, nz = d2, o.x, o.z
+                        end
+                    end
+                    if nx then
+                        local fx, fz = nx - best.px, nz - best.pz
+                        local fm = math.sqrt(fx * fx + fz * fz)
+                        if fm > 0.1 then
+                            faceDx, faceDz = fx / fm, fz / fm
+                        end
                     end
                 end
-                return score
-            end
-            local nearest, nearestDist, curGoblin, curDist, curScore = nil, math.huge, nil, math.huge, nil
-            local bestGoblin, bestScore = nil, -1
-            for _, g in ipairs(goblins) do
-                local d = (Vector3.new(g.x, g.y, g.z) - root.Position).Magnitude
-                local s = nil
-                if XC.ClusterFollow ~= false then s = standScore(g) end
-                if g.model == followTarget then
-                    curGoblin, curDist, curScore = g, d, s
-                end
-                if d < nearestDist then
-                    nearest, nearestDist = g, d
-                end
-                if s and s > bestScore then
-                    bestGoblin, bestScore = g, s
-                end
-            end
-            if nearest then
-                local want = bestGoblin or nearest
-                if followTarget ~= want.model
-                    and (curDist == math.huge
-                        or (bestScore >= 0 and curScore ~= nil and bestScore >= curScore + 2)
-                        or (now - followSince >= (XC.FollowRetargetGap or 1.5) and nearestDist < curDist * 0.6)
-                        or nearestDist < 6) then
-                    followTarget = want.model
-                    followSince = now
-                end
-                local tg = curGoblin or want
-                if tg.model ~= followTarget then
-                    tg = want
-                end
-                if tg.dirx then
-                    followDir = Vector3.new(tg.dirx, 0, tg.dirz)
-                end
-                if not followDir then
-                    local tree = treeCenter(r)
-                    local away = Vector3.new(tg.x - root.Position.X, 0, tg.z - root.Position.Z)
-                    if tree then
-                        local toTree = Vector3.new(tree.X - tg.x, 0, tree.Z - tg.z)
-                        followDir = toTree.Magnitude > 0.1 and toTree.Unit
-                            or (away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, 1))
-                    else
-                        followDir = away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, 1)
-                    end
-                end
-                local gPos = Vector3.new(tg.x, tg.y, tg.z)
-                local stand = gPos - followDir * (XC.FollowStandBehind or 3.5)
-                stand = Vector3.new(stand.X, tg.y, stand.Z)
+                followDir = Vector3.new(faceDx, 0, faceDz)
+                local stand = Vector3.new(best.px, best.py, best.pz)
+                local facePoint = Vector3.new(best.px + faceDx * 10, best.py, best.pz + faceDz * 10)
                 local delta = stand - root.Position
                 if delta.Magnitude > (XC.FollowTeleportDistance or 40) then
-                    teleportTo(root, stand, gPos)
+                    teleportTo(root, stand, facePoint)
                     S.jumps += 1 -- counts the rare long-range teleports; follow steps are not jumps
                     settleUntil = now + XC.SettleTime + stats.syncGuard.Extra() -- let the server see the new spot before swinging from it
                 elseif delta.Magnitude > 0.05 then
                     local stepLen = (XC.FollowSpeed or 60) * math.max(dt, 0.01)
                     local newPos = delta.Magnitude <= stepLen and stand or root.Position + delta.Unit * stepLen
-                    root.CFrame = CFrame.lookAt(newPos, Vector3.new(gPos.X, newPos.Y, gPos.Z))
+                    root.CFrame = CFrame.lookAt(newPos, Vector3.new(facePoint.X, newPos.Y, facePoint.Z))
                     root.AssemblyLinearVelocity = Vector3.zero
                     root.AssemblyAngularVelocity = Vector3.zero
                 end
@@ -10961,6 +11001,12 @@ do
         xmasRunning = false
         stats.eventLock.xmasOn = false
         stats.xmas.status = "stopping"
+        pcall(function() -- v126: never leave the camera Scriptable after the goblin event
+            local camera = Workspace.CurrentCamera
+            if camera and camera.CameraType == Enum.CameraType.Scriptable then
+                camera.CameraType = Enum.CameraType.Custom
+            end
+        end)
     end
 
     function api.Events.Xmas.IsRunning()
@@ -12662,7 +12708,7 @@ api.AutoQuest = (function()
             return
         end
         if not savedCamera then
-            savedCamera = {type = camera.CameraType, cframe = camera.CFrame}
+            savedCamera = {type = camera.CameraType == Enum.CameraType.Scriptable and Enum.CameraType.Custom or camera.CameraType, cframe = camera.CFrame} -- v126 anti-poison: never save Scriptable as the restore type
         end
         camera.CameraType = Enum.CameraType.Scriptable
         camera.CFrame = CFrame.lookAt(from, to)
@@ -13900,6 +13946,12 @@ function api.StopAll()
     api.Carol.Stop()
     api.Events.Xmas.Stop()
     api.AdminAbuse.StopAll()
+    pcall(function() -- v126: safety unstick if a camera borrow was interrupted
+        local c = Workspace.CurrentCamera
+        if c and c.CameraType == Enum.CameraType.Scriptable then
+            c.CameraType = Enum.CameraType.Custom
+        end
+    end)
     task.spawn(stats.calm.Flush, true) -- everything stopped: put the character back where it was before the trips
 end
 
@@ -14245,7 +14297,7 @@ local function buildUi()
     ------------------------------------------------------------------
     -- Tabs, pages, footer
     ------------------------------------------------------------------
-    local TAB_NAMES = {"Home", "Karinderya", "Quests", "Workers", "Outdoors", "Events", "Shop", "Admin Abuse", "Tools"}
+    local TAB_NAMES = {"Home", "Karinderya", "Simple Mode", "Manual Mode", "Quests", "Workers", "Outdoors", "Events", "Shop", "Admin Abuse", "Tools"}
     local TAB_LABELS = {Karinderya = "Spot", Outdoors = "Out", ["Admin Abuse"] = "Admin"}   -- v103 UI: short tab captions (internal page names unchanged)
 
     local tabBar = Instance.new("Frame")
@@ -14857,19 +14909,6 @@ local function buildUi()
     end
 
     local FEATURES = {
-        autoquest = {
-            title = "Auto quests (claim + do)",
-            isOn = function() return api.AutoQuest.IsRunning() end,
-            setOn = startStop("AutoQuest"),
-            getText = function()
-                local q = stats.quest
-                local text = q.status .. " | claimed " .. q.claimed .. " | chests " .. q.chests .. " | trash " .. q.trash
-                if q.features ~= "" then
-                    text = text .. " | running " .. q.features
-                end
-                return text
-            end,
-        },
         reroll = {
             title = "Worker reroll (rarity + roles)",
             isOn = function() return rerollRunning end,
@@ -14937,9 +14976,84 @@ local function buildUi()
                 if k.assigned > 0 then
                     text = text .. " | seated " .. k.assigned
                 end
+                if (k.rejected or 0) > 0 then
+                    text = text .. " | rejected " .. k.rejected
+                end
                 return text
             end,
         },
+        simpleall = {
+            id = "simpleall", -- v109 fix: explicit id (not in FEATURE_ORDER, so the id-assignment loop never sets it; makeRow concatenates spec.id)
+            title = "Auto all (Simple mode)",
+            isOn = function() -- v111b: call api.* directly (FEATURES self-reference is nil in this scope - root cause of dead masters)
+                return (api.Assign.IsRunning and api.Assign.IsRunning())
+                    or (api.Serve.IsRunning and api.Serve.IsRunning())
+                    or (api.Softdrink.IsRunning and api.Softdrink.IsRunning())
+                    or (api.Ihaw.IsRunning and api.Ihaw.IsRunning())
+            end,
+            setOn = function(on)
+                log("Auto all (Simple mode) clicked -> " .. (on and "ON" or "OFF"))
+                if on then
+                    CONFIG.AssignFilter.AssignAll = true -- v129: master ON re-enables Assign-all-NPCs
+                    pcall(api.Assign.Start); pcall(api.Serve.Start); pcall(api.Softdrink.Start); pcall(api.Ihaw.Start); pcall(api.Wash.Start); pcall(api.Grocery.Start)
+                else
+                    CONFIG.AssignFilter.AssignAll = false -- v128: master OFF also disables Assign-all-NPCs
+                    pcall(api.Assign.Stop); pcall(api.Serve.Stop); pcall(api.Softdrink.Stop); pcall(api.Ihaw.Stop); pcall(api.Wash.Stop) -- v111c: master OFF also disables Wash
+                    task.delay(0.8, function() -- v111e: only if still off (spam-click back ON must not lose Wash)
+                        if not (api.Assign.IsRunning and api.Assign.IsRunning()) and not (api.Serve.IsRunning and api.Serve.IsRunning()) and not (api.Softdrink.IsRunning and api.Softdrink.IsRunning()) and not (api.Ihaw.IsRunning and api.Ihaw.IsRunning()) then
+                            pcall(api.Wash.Stop)
+                        end
+                    end)
+                end
+            end,
+            getText = function()
+                local n = 0
+                if api.Assign.IsRunning and api.Assign.IsRunning() then n += 1 end
+                if api.Serve.IsRunning and api.Serve.IsRunning() then n += 1 end
+                if api.Softdrink.IsRunning and api.Softdrink.IsRunning() then n += 1 end
+                if api.Ihaw.IsRunning and api.Ihaw.IsRunning() then n += 1 end
+                return n .. " of 4 running"
+            end,
+        },
+        manualall = {
+            id = "manualall", -- v109 fix: explicit id (not in FEATURE_ORDER)
+            title = "Auto all (Manual mode)",
+            isOn = function() -- v111b: api.* directly (see simpleall note)
+                local mc = api.ManualCook.IsRunning and api.ManualCook.IsRunning()
+                return mc or (CONFIG.ManualCook.Scoop and mc) or (CONFIG.ManualCook.Bussing and mc) or (api.Ihaw.IsRunning and api.Ihaw.IsRunning())
+            end,
+            setOn = function(on)
+                log("Auto all (Manual mode) clicked -> " .. (on and "ON" or "OFF"))
+                if on then
+                    CONFIG.AssignFilter.AssignAll = true -- v129: master ON re-enables Assign-all-NPCs
+                    CONFIG.ManualCook.Scoop = true
+                    CONFIG.ManualCook.Bussing = true
+                    pcall(api.ManualCook.Start); pcall(api.Serve.Start); pcall(api.Wash.Start); pcall(api.Grocery.Start); pcall(api.Ihaw.Start)
+                else
+                    CONFIG.ManualCook.Scoop = false
+                    CONFIG.ManualCook.Bussing = false
+                    CONFIG.AssignFilter.AssignAll = false -- v128: master OFF also disables Assign-all-NPCs
+                    pcall(api.ManualCook.Stop); pcall(api.Serve.Stop); pcall(api.Ihaw.Stop); pcall(api.Wash.Stop) -- v111c/d/f: master OFF disables Wash (+Serve/Ihaw, mirroring their toggles)
+                    task.delay(0.8, function() -- v111e: only if still off (spam-click back ON must not lose Wash)
+                        local mc = api.ManualCook.IsRunning and api.ManualCook.IsRunning()
+                        if not mc and not CONFIG.ManualCook.Scoop and not CONFIG.ManualCook.Bussing and not (api.Ihaw.IsRunning and api.Ihaw.IsRunning()) then
+                            pcall(api.Wash.Stop)
+                        end
+                    end)
+                end
+            end,
+            getText = function()
+                local mc = api.ManualCook.IsRunning and api.ManualCook.IsRunning()
+                local n = 0
+                if mc then n += 1 end
+                if mc and CONFIG.ManualCook.Scoop then n += 1 end
+                if mc and CONFIG.ManualCook.Bussing then n += 1 end
+                if api.Ihaw.IsRunning and api.Ihaw.IsRunning() then n += 1 end
+                return n .. " of 4 running"
+            end,
+        },
+        _simple = {assign = true, serve = true, softdrink = true, ihaw = true}, -- v109 fix: sets live IN the literal (post-assignment evidently not visible to WindUI-build closures in one reload path)
+        _manual = {manualcook = true, servedish = true, pickupdirty = true},
         serve = {
             title = "Auto serve dishes",
             isOn = function() return serveRunning end,
@@ -15224,9 +15338,139 @@ local function buildUi()
             end,
         },
     }
-    local FEATURE_ORDER = {"reroll", "wake", "angpao", "trident", "assign", "serve", "softdrink", "ihaw", "manualcook", "servedish", "pickupdirty", "grocery", "garbage", "wash", "santagift", "carol", "xmas", "adminrain", "admingift", "adminpiso", "adminshop", "adminmerchant", "autoquest"}
+    local FEATURE_ORDER = {"reroll", "wake", "angpao", "trident", "assign", "serve", "softdrink", "ihaw", "manualcook", "servedish", "pickupdirty", "grocery", "garbage", "wash", "santagift", "carol", "xmas", "adminrain", "admingift", "adminpiso", "adminshop", "adminmerchant"}
     for _, id in ipairs(FEATURE_ORDER) do
         FEATURES[id].id = id
+    end
+    FEATURES._simple = {assign = true, serve = true, softdrink = true, ihaw = true} -- v108: simple-mode kitchen set
+    FEATURES._manual = {manualcook = true, servedish = true, pickupdirty = true} -- v108: manual-mode kitchen set
+    FEATURES._npcTemplates = function() -- v114: sorted NPC template names (NPCConfig.Types) + one-time all-checked prefill
+        local templates = {}
+        local okNC, NC = pcall(function()
+            return require(ReplicatedStorage.Modules.NPCConfig)
+        end)
+        if okNC and type(NC) == "table" and type(NC.Types) == "table" then
+            for name in pairs(NC.Types) do
+                templates[#templates + 1] = tostring(name)
+            end
+        end
+        if #templates == 0 then
+            templates = {"Belle", "Bubbles", "Melody", "SantaBubbles", "Sharmaine"}
+        end
+        table.sort(templates)
+        local F = CONFIG.AssignFilter
+        if type(F.Templates) ~= "table" then
+            F.Templates = {}
+        end
+        for _, tn in ipairs(templates) do -- v126: checklist disabled all by default
+            if F.Templates[tn] == nil then
+                F.Templates[tn] = false
+            end
+        end
+        return templates
+    end
+    FEATURES._addNpcFilterWind = function(sec, addToggle, shopSync) -- v114: compact controls (Assign-all toggle + searchable multi-dropdown) into the mode section, right after the Auto-all button
+        local templates = FEATURES._npcTemplates()
+        addToggle({
+            id = "npcassignall",
+            title = "Assign all NPCs",
+            isOn = function() return CONFIG.AssignFilter.AssignAll == true end,
+            setOn = function(on) CONFIG.AssignFilter.AssignAll = on and true or false end,
+            getText = function()
+                return CONFIG.AssignFilter.AssignAll == true and "all fronts assigned" or "only selected NPCs assigned, others rejected"
+            end,
+        })
+        local dropValues = templates -- v125: no "All" pseudo-entry (user request)
+        local populating = true -- v118: suppress All-clear semantics for init/Select-populate callbacks
+        local dd = sec:Dropdown({
+            Title = "NPCs to assign",
+            Desc = "Selected = assign; unselected = rejected (when Assign all is off)",
+            Values = dropValues,
+            Multi = true, -- v114d: no initial Value (shopSync populates selection from Templates)
+            AllowNone = true, -- v127: empty selection allowed (deselecting the last NPC); earlier crash in this area was the adapter bug, not this flag
+            Callback = function(selected)
+                if type(selected) ~= "table" then
+                    return -- v114e: ignore init/no-arg callbacks (would wipe the checklist)
+                end
+                local F = CONFIG.AssignFilter
+                if type(F.Templates) ~= "table" then
+                    F.Templates = {}
+                end
+                if populating then -- v118: build-time callbacks plain-apply, never clear-all
+                    for _, tn in ipairs(templates) do
+                        F.Templates[tn] = false
+                    end
+                    for _, tn in ipairs(selected) do
+                        if tn ~= "All" then
+                            F.Templates[tn] = true
+                        end
+                    end
+                    return
+                end
+                for _, tn in ipairs(templates) do
+                    F.Templates[tn] = false
+                end
+                for _, tn in ipairs(selected) do
+                    F.Templates[tn] = true
+                end
+                log("NPC filter select: n=" .. #selected) -- v117 debug trail
+                local function doClose() -- v122/v123: deferred double-close (WindUI's click handler may reopen after Callback)
+                    if type(dd.Close) == "function" then
+                        pcall(function() dd:Close() end)
+                    else
+                        pcall(function()
+                            local VIM = game:GetService("VirtualInputManager")
+                            VIM:SendKeyEvent(true, Enum.KeyCode.Escape, false, game)
+                            VIM:SendKeyEvent(false, Enum.KeyCode.Escape, false, game)
+                        end)
+                    end
+                end
+                task.delay(0.05, doClose)
+                task.delay(0.35, doClose)
+            end,
+        })
+        -- v126: (removed all-true re-prefill - checklist now defaults all-unchecked by user request)
+        if dd then -- populate visual selection (init callback may have emptied it)
+            local checkedNow = {}
+            for _, tn in ipairs(templates) do
+                if CONFIG.AssignFilter.Templates[tn] then
+                    checkedNow[#checkedNow + 1] = tn
+                end
+            end
+            pcall(function() dd:Select(checkedNow) end)
+            populating = false
+        end
+        -- v125: highlight watcher removed (user: bring back native highlights)
+        if shopSync and dd then
+            local items = {}
+            for _, tn in ipairs(templates) do
+                items[#items + 1] = {Key = tn, Name = tn}
+            end
+            shopSync[#shopSync + 1] = {items = items, module = {IsItem = function(k) return CONFIG.AssignFilter.Templates[k] == true end}, el = dd, lastKey = ""}
+        end
+    end
+    FEATURES._addNpcFilter = function(addToggle) -- v113: shared NPC-filter rows for both mode tabs (Assign all + per-template checklist bound to CONFIG.AssignFilter); v114: templates via _npcTemplates
+        local templates = FEATURES._npcTemplates()
+        addToggle({
+            id = "npcassignall",
+            title = "Assign all NPCs",
+            isOn = function() return CONFIG.AssignFilter.AssignAll == true end,
+            setOn = function(on) CONFIG.AssignFilter.AssignAll = on and true or false end,
+            getText = function()
+                return CONFIG.AssignFilter.AssignAll == true and "all fronts assigned" or "only checked NPCs assigned, others rejected"
+            end,
+        })
+        -- v125: All toggle row removed (user request)
+        for _, tn in ipairs(templates) do
+            local tname = tn
+            addToggle({
+                id = "npc_" .. tname,
+                title = tname,
+                isOn = function() return CONFIG.AssignFilter.Templates[tname] == true end,
+                setOn = function(on) CONFIG.AssignFilter.Templates[tname] = on and true or false end,
+                getText = function() return "" end,
+            })
+        end
     end
 
     local function runningCount()
@@ -15246,14 +15490,16 @@ local function buildUi()
     end)
 
     local LAYOUT = {
-        Quests = {
-            {"Auto quests", {"autoquest"}},
-        },
+        Quests = {}, -- v113: Santa Bubbles section removed (superseded by NPC assign filter in mode tabs)
         Karinderya = {
-            {"Cooking and serving", {"manualcook", "assign", "servedish", "softdrink", "pickupdirty", "wash"}},
-            {"Kitchen and drinks", {"ihaw"}},
             {"Cleanup", {"garbage"}},
             {"Gifts", {"santagift"}},
+        },
+        ["Simple Mode"] = {
+            {"Auto (Simple mode)", {"simpleall", "serve", "softdrink", "ihaw", "wash"}}, -- v128: assign row removed (Auto-all masters drive Assign)
+        },
+        ["Manual Mode"] = {
+            {"Auto (Manual mode)", {"manualall", "manualcook", "servedish", "pickupdirty", "ihaw", "wash"}},
         },
         Shop = {
             {"Ingredients", {"grocery"}},
@@ -15276,6 +15522,9 @@ local function buildUi()
             makeSection(page, section[1])
             for _, id in ipairs(section[2]) do
                 makeRow(page, FEATURES[id])
+                if id == "simpleall" or id == "manualall" then
+                    FEATURES._addNpcFilter(function(spec) makeRow(page, spec) end) -- v114: filter rows right under the master (custom parity)
+                end
             end
         end
     end
@@ -15340,7 +15589,7 @@ local function buildUi()
                     Title = spec.title,
                     Desc = spec.getText(),
                     Value = spec.isOn() and true or false,
-                    Callback = function(state) pcall(spec.setOn, state) end,
+                    Callback = function(state) if not toggleSync._lock then pcall(spec.setOn, state) end end, -- v110: programmatic sync (masters) must not fire callbacks
                 })
                 toggleSync[#toggleSync + 1] = {el = el, spec = spec}
                 return el
@@ -15376,7 +15625,7 @@ local function buildUi()
                     setOn = function(on)
                         if on then
                             for _, id in ipairs(FEATURE_ORDER) do
-                                if id ~= "reroll" then pcall(FEATURES[id].setOn, true) end
+                                if id ~= "reroll" and id ~= "santaonly" then pcall(FEATURES[id].setOn, true) end
                             end
                         else
                             api.StopAll()
@@ -15452,7 +15701,22 @@ local function buildUi()
                 for _, section in ipairs(sections) do
                     local sec = tab:Section({Title = section[1], Opened = true})
                     for _, id in ipairs(section[2]) do
-                        featureToggle(sec, FEATURES[id])
+                        if id == "simpleall" or id == "manualall" then
+                            local spec = FEATURES[id]
+                            sec:Button({ -- v111: masters as buttons (toggle callbacks never fired for these specs)
+                                Title = spec.title,
+                                Desc = "Click to toggle the whole set",
+                                Callback = function()
+                                    pcall(spec.setOn, not spec.isOn())
+                                end,
+                            })
+                            local okNF, errNF = pcall(FEATURES._addNpcFilterWind, sec, function(spec) featureToggle(sec, spec) end, shopSync) -- v114: compact NPC filter right under the master button (adapter: helper calls addToggle(spec))
+                            if not okNF then
+                                print("[KarinderyaWorkers] NPC filter build failed: " .. tostring(errNF)) -- v114 bisect: never let filter kill the whole WindUI build
+                            end
+                        else
+                            featureToggle(sec, FEATURES[id])
+                        end
                     end
                     if pageName == "Karinderya" and section[1] == "Cooking and serving" then
                         featureToggle(sec, FEATURES.serve)   -- v104: serve was orphaned in the custom UI (counted/toggled by All-features but no row)
@@ -15493,10 +15757,7 @@ local function buildUi()
 
             -- Quests extras
             do
-                local quests = getTab("Quests")
-                livePara(quests, "Auto quests", function()
-                    return "Claims every finished quest and chest, switches on whatever the open quests need (serving, washing, ihaw, runaways, ang pao) and sweeps trash by hand for Trash quests. It switches those features off again when no open quest needs them, but never one that you switched on yourself."
-                end)
+                local quests = getTab("Quests") -- v108: Auto quests description card removed (user request)
                 local optSec = quests:Section({Title = "Options", Opened = true})
                 local function questOption(title, field, hint)
                     featureToggle(optSec, {
@@ -15971,10 +16232,23 @@ local function buildUi()
                     end
                     for _, ts in ipairs(toggleSync) do
                         local want = ts.spec.isOn() and true or false
-                        if ts.last ~= want then
+                        if ts.spec.id == "simpleall" or ts.spec.id == "manualall" then
+                            toggleSync._lock = true -- v110b: masters re-sync EVERY cycle (self-heals visual desync; lock blocks Callback)
+                            if type(ts.el.Set) == "function" then pcall(function() ts.el:Set(want) end) end
+                            toggleSync._lock = false
                             ts.last = want
-                            -- v105 BUGFIX: never programmatic-Set the master "all" toggle - its isOn is derived (runningCount()>0), so syncing it to true after the user enables ANY single feature re-fires its callback and starts everything (user report: all off + ampao on -> all on). Master stays user-click-driven; its Desc below still refreshes the live count. Individual toggles sync idempotently (Set(want) with want==isOn()).
-                            if ts.spec.id ~= "all" and type(ts.el.Set) == "function" then pcall(function() ts.el:Set(want) end) end
+                        elseif ts.last ~= want then
+                            ts.last = want
+                            -- v105 BUGFIX: never programmatic-Set the master "all" toggle - its isOn is derived (runningCount()>0), so syncing it to true after the user enables ANY single feature re-fires its callback and starts everything (user report: all off + ampao on -> all on). Master "all" stays user-click-driven (derived isOn); simpleall/manualall sync under toggleSync._lock (v110) so Set never fires their Callback; Desc below still refreshes live counts. Individual toggles sync idempotently (Set(want) with want==isOn()).
+                            if ts.spec.id ~= "all" and type(ts.el.Set) == "function" then
+                                if ts.spec.id == "simpleall" or ts.spec.id == "manualall" then
+                                    toggleSync._lock = true -- v110: sync visuals without firing Callback (derived isOn would otherwise start/stop the set)
+                                    pcall(function() ts.el:Set(want) end)
+                                    toggleSync._lock = false
+                                else
+                                    pcall(function() ts.el:Set(want) end)
+                                end
+                            end
                         end
                         -- v104 stale-text fix: toggle Desc was captured at build time (All-features forever showed "0 of 23 running" after autostart). Refresh it like the custom UI did.
                         if type(ts.el.SetDesc) == "function" then
@@ -16635,7 +16909,7 @@ local function buildUi()
         setOn = function(on)
             if on then
                 for _, id in ipairs(FEATURE_ORDER) do
-                    if id ~= "reroll" then -- the reroll spends Cash, so it is only ever switched on by hand
+                    if id ~= "reroll" and id ~= "santaonly" then -- reroll spends Cash and Santa-only seats/rejects by hand: only ever switched on by hand
                         pcall(FEATURES[id].setOn, true)
                     end
                 end
@@ -16976,10 +17250,7 @@ local function buildUi()
     ------------------------------------------------------------------
     -- Quests: options, live quest list, claim button
     ------------------------------------------------------------------
-    local questsPage = pages.Quests
-    makeNote(questsPage, function()
-        return "Claims every finished quest and chest, switches on whatever the open quests need (serving, washing, ihaw, runaways, ang pao) and sweeps trash by hand for Trash quests. It switches those features off again when no open quest needs them, but never one that you switched on yourself."
-    end)
+    local questsPage = pages.Quests -- v108: Auto quests description card removed (user request)
     makeSection(questsPage, "Options")
     local function questOption(id, title, field, hint)
         makeRow(questsPage, {
@@ -17354,9 +17625,7 @@ task.spawn(function()
     if CONFIG.Events.Xmas.Enabled then
         api.Events.Xmas.Start()
     end
-    if CONFIG.AutoQuest.Enabled then
-        api.AutoQuest.Start()
-    end
+    -- v107: AutoQuest removed from AutoStart at user request (no UI row either; api.AutoQuest kept for API compatibility)
     end -- CONFIG.AutoStart
 end) -- session 34: entry-gate spawn
 
