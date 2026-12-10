@@ -1,4 +1,5 @@
 -- Karinderya: Worker reroller (rarity dropdown + role checklist) + sleeping-worker wake bot (teleport only)
+-- v105 BUGFIX (user report: turned all features off + ampao on -> everything turned back on; want all features to run individually): the WindUI refresh loop programmatic-Set()s every toggle from spec.isOn() every 0.5s, INCLUDING the master "All features" toggle whose isOn is derived (runningCount()>0) and whose setOn(true) starts everything - enabling any single feature flipped runningCount 0->positive, the loop synced the master toggle to true, its callback fired and started all features. Fix: the master toggle is excluded from programmatic Set in the refresh loop (user-click only; its Desc still refreshes the live count). Individual-feature sync Sets are idempotent (setOn(want) where want==isOn()) and stay.
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -14136,7 +14137,7 @@ local function buildUi()
     titleAccent.BackgroundColor3 = C.ACCENT2
     titleAccent.BorderSizePixel = 0
     titleAccent.Parent = titleBar
-    makeLabel(titleBar, "Karinderya v104", UDim2.new(0, 210, 1, 0), UDim2.new(0, 14, 0, 0), Enum.Font.GothamBold, 15, C.TEXT)   -- v104: plain title matches the WindUI window
+    makeLabel(titleBar, "Karinderya v105", UDim2.new(0, 210, 1, 0), UDim2.new(0, 14, 0, 0), Enum.Font.GothamBold, 15, C.TEXT)   -- v104: plain title matches the WindUI window; v105: master-toggle sync bugfix
     local badge = makeLabel(titleBar, "", UDim2.new(0, 84, 1, 0), UDim2.new(1, -164, 0, 0), Enum.Font.GothamMedium, 11, C.SUB)
     badge.TextXAlignment = Enum.TextXAlignment.Right
 
@@ -15972,7 +15973,8 @@ local function buildUi()
                         local want = ts.spec.isOn() and true or false
                         if ts.last ~= want then
                             ts.last = want
-                            if type(ts.el.Set) == "function" then pcall(function() ts.el:Set(want) end) end
+                            -- v105 BUGFIX: never programmatic-Set the master "all" toggle - its isOn is derived (runningCount()>0), so syncing it to true after the user enables ANY single feature re-fires its callback and starts everything (user report: all off + ampao on -> all on). Master stays user-click-driven; its Desc below still refreshes the live count. Individual toggles sync idempotently (Set(want) with want==isOn()).
+                            if ts.spec.id ~= "all" and type(ts.el.Set) == "function" then pcall(function() ts.el:Set(want) end) end
                         end
                         -- v104 stale-text fix: toggle Desc was captured at build time (All-features forever showed "0 of 23 running" after autostart). Refresh it like the custom UI did.
                         if type(ts.el.SetDesc) == "function" then
