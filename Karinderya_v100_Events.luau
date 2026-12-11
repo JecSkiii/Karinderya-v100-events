@@ -42,6 +42,9 @@
 -- v135 (user correction of v134): NO AutoQuest master row ("Auto quests (claim + do)" removed again, with its FEATURES entry/FEATURE_ORDER/LAYOUT row/AutoStart start). Instead the five Quests option toggles drive the module directly: any option on -> api.AutoQuest.Start(), all off -> Stop() (module gates ClaimQuests/ClaimChests/DoQuests/CollectTrash/UseGrocery dynamically per tick, so each option works alone and together). Home All-features ON also starts the module when any option is on; OFF still StopAll (stops AutoQuest first).
 -- v136 (user request): all Quests options OFF by default (CONFIG.AutoQuest ClaimQuests/ClaimChests/DoQuests/CollectTrash/UseGrocery/Enabled = false) - quest module stays off at load and under All-features until the user enables an option in the Quests tab (v135 reconcile unchanged).
 -- v137 (user request): Home All-features ON now also enables ALL quest options (ClaimQuests/ClaimChests/DoQuests/CollectTrash/UseGrocery = true) and starts the quest module; All-features OFF clears them false again (StopAll stops the module first). Load defaults remain off (v136).
+-- v138 (cleanup/perf pass, user report: script is laggy on execute): behavior unchanged. Deleted provably dead code: canSwingWeapon/canThrowWeapon, RW.previewHeld, ManualCook walkToPoint, waiterCountFor, learnedReach, SyncGuard write-only gap diagnostics (tp.at kept - nav.SettleLeft uses it), 11 unread CONFIG fields (Calm.AngpaoMaxWait/AngpaoQuiet, Xmas.ClusterFollow/PostOffset/ReplanGap/JumpGap/JumpGain/StandLift/FollowStandBehind/FollowRetargetGap/MaxAnchors) and WakeBot.ScanInterval. Perf: eventLock.State() goblin scan cached 0.15s (was per-frame via Carol guard + per movement-waiter slice); getCharacterParts() cached on stats (was fresh FindFirstChild chains on every poll); SyncGuard Heartbeat caches the HumanoidRootPart ref; WakeBot periodic full-Workspace:GetDescendants rescan removed (Start scan + DescendantAdded + nearestSleeper prune maintain the registry); Xmas fighting status string throttled to 4/s (was formatted every 0.03s tick); WaitForChild timeouts on the whole load chain (609/744-767 + Ihaw/ManualCook/Garbage/Layout/Shop blocks) so a missing instance errors instead of hanging the load forever. Public API (env.KarinderyaWorkers) unchanged, incl. test hooks.
+-- v139 (vuln hunt - more-angpao exploits): far-collect DISPROVEN and collector restored. Two tests credited from 212/300 studs, but console chronology showed both ran inside this collector's own teleport-sweep window (seq53-59, collected=25) - it grabbed those targets legitimately. Clean isolated retests (collector stopped, stationary, plot and off-plot, resends at +1/+6/+16/+36s after a jump) refuse every far send: the server's 12-stud check is real. Forged id 999999 = clean no-op. LESSON: stop this script's own loops before attributing any remote's effect (see the correction above angpaoLoop). Duplicate-burst race retested cleanly at a 9-stud hover (collector stopped, cane unequipped): 8 same-tick sends credited exactly once (+40) - closed, same synchronous-consume pattern as ClaimQuest. Untested angpao avenues left: SantaGift prompt burst, rain-drop distance/burst (both event-dependent), goblin Hit forgery.
+-- v140 (user report: angpao-rain collection too slow, drops despawn before pickup): GiftRainConfig lands 60 gifts/shot map-wide (flight 3.5-5s, value 20-50 each) while the classic pickup path serialized teleport -> blind settle (0.08-0.3s) -> send -> confirm poll per drop (~2-3 drops/s), so bursts outran the collector and despawned mid-queue. Rain collector (CONFIG.AdminAbuse.Rain.FastSweep) now pipelined-sweeps: teleport -> fire target+cluster immediately -> hop on after a ping-paced pause (settleTime(C) reused as hop pacing, no confirm wait); oldest-landed first (despawn urgency, replaces nearestLanded) with a 0.25s refire window per gift so sweep passes re-fire whatever sync refusals left behind. Gift Rain (sleigh, 3 gifts/throw) keeps the classic settle+confirm path. NOT live-verified (no rain active at ship time) - check stats.adminRain paid/skipped on the next rain.
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -164,7 +167,6 @@ local CONFIG = {
         Enabled = true,
         WeaponName = "Pan",
         StandDistance = 3,         -- studs from the worker; the hit box reaches about 9 studs ahead
-        ScanInterval = 5,
         PollInterval = 0.25,
         SwingGap = 0.6,            -- the game's swing cooldown is 0.5s
         MaxSwingsPerWorker = 6,
@@ -205,8 +207,6 @@ local CONFIG = {
         LandOnFloor = true,       -- stand where a 3-stud hover above a prompt / pickup would land instead of dropping onto it (the visible drop after every jump)
         AngpaoBatch = 3,          -- far ang pao are fetched in ONE trip once this many are waiting (0 = old behaviour: one long round trip per ang pao)
         AngpaoNear = 30,          -- ang pao this close to the character are picked up right away
-        AngpaoMaxWait = 45,       -- a far ang pao never waits longer than this before a trip is made
-        AngpaoQuiet = 2.0,        -- (retired in session 24: far trips no longer wait for a quiet kitchen)
         AngpaoSession = 60,       -- session 30: a flush trip sweeps EVERY map angpao before anything else normal runs; this is only a safety cap (the turn still ends when none are left, or a live rain/goblin hard-locks)
     },
     Shop = {
@@ -446,14 +446,12 @@ local CONFIG = {
             Enabled = true,        -- session 24: on by default so the fight starts by itself and takes the character the moment goblins spawn (movement priority -1: only the Ang Pao Rain outranks it)
             WeaponName = "CandyCane", -- Backpack tool name, also the weapon key the game sends with every swing
             PreferCaneV2 = true,     -- v103: CandyCane with CaneTier==2 attribute (the game's own marker) uses V2 mode: server-driven orbit attacks (Range 45, every 0.5s) kept alive by re-firing CandyCaneTwirl when the tool's TwirlAt lapses (Inspect 3.8s); V1 cane (tier 1) uses the normal swing path
-            ClusterFollow = true,    -- v103: follow target = goblin whose stand spot covers the most goblins in the swing box (or 45-stud orbit range for V2); false = old nearest-goblin follow
             Method = "auto",       -- auto = direct swing + hit messages, falls back to the game's own swing; fast = direct only; native = game's own swing only
             Region = "learn",      -- learn = hit goblins at any distance and learn from their HP which distances the server accepts, stand at the tree;
                                    -- game = the game's 8x6x10 box in front of you; radius = hit everything within Reach (unverified on the server)
             Rings = {10, 20, 40, 80, 160}, -- horizontal distance bands (studs) the learner judges separately; the last band is everything beyond
             MinSamples = 8,        -- goblins judged in a band before it counts as open or closed
             ProbeEvery = 8,        -- every Nth swing a few goblins in closed bands are hit again, in case the server accepts them now
-            PostOffset = 6,        -- learn mode: studs beside the tree center where the character stands
             AutoTune = true,       -- shorten the swing interval while the goblins keep losing HP, lock on the last interval that worked
             SwingInterval = 0.5,   -- start interval (auto-tune) or fixed interval; the game's own swing is limited to one per 0.5s
             MinInterval = 0.08,
@@ -463,16 +461,9 @@ local CONFIG = {
             NativeInterval = 0.1,  -- how often the game's own swing is requested (the game ignores a request while a swing plays)
             Reach = 10,            -- radius mode only
             MaxHitsPerSwing = 60,  -- goblins hit per swing (most useful first)
-            ReplanGap = 0.4,       -- minimum seconds between two looks for a better spot
-            JumpGap = 0.8,         -- minimum seconds between two jumps
-            JumpGain = 2,          -- a new spot must cover at least this much more (a goblin at the tree counts TreeWeight)
-            StandLift = 1.5,       -- studs above a goblin's root where the character is put (legacy planner; unused by follow movement)
             FollowSpeed = 60,      -- session 25: lock-step follow speed (studs/s) while moving along with the followed goblin; no teleport hopping
-            FollowStandBehind = 3.5, -- studs behind the followed goblin, against its run direction (the swing box is centered 4 studs ahead, so it stays inside)
             FollowTeleportDistance = 40, -- teleport only when the stand spot is farther than this (first contact / far portal spawn)
-            FollowRetargetGap = 1.5, -- seconds the current goblin is kept before a much closer one can steal the follow
             SettleTime = 0.25,     -- no swing right after a jump, so the server sees the new spot
-            MaxAnchors = 60,       -- goblins the planner builds candidate spots around
             TreeWeight = 1.5,
             TreeNear = 30,         -- goblins this close to the tree count TreeWeight
             MovementTimeout = 3,
@@ -498,6 +489,7 @@ local CONFIG = {
             IdlePoll = 0.1,           -- session 35: poll interval while nothing has landed (was 0.25)
             ResyncSeconds = 4,        -- GetGifts resync interval while the rain runs or gifts are known
             SkipSeconds = 15,         -- ignore a stuck ang pao for this long
+            FastSweep = true,         -- v140: pipelined sweep (teleport -> fire -> hop on, no settle/confirm wait per drop); 60 gifts/shot outruns the classic settle+confirm path
             ReturnToOrigin = true,    -- put the character back where it was when the turn began
         },
         -- Gift Rain (admin command giftrain, the Santa sleigh): SantaSleighRemotes, local parts in Workspace.SantaSleighLocal
@@ -606,7 +598,7 @@ local function log(msg)
     print("[KarinderyaWorkers] " .. msg)
 end
 
-local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Remotes = ReplicatedStorage:WaitForChild("Remotes", 15)
 
 -- Movement sync guard. After a teleport the server needs a moment to see the new position; a position-dependent call that
 -- arrives earlier is refused with the notification "Movement is still syncing. Please try again." (a server message:
@@ -646,7 +638,6 @@ stats.syncGuard = (function()
         -- which feature held the movement lock when the server refused (OwnerProbe is set where the lock is defined)
         local owner = guard.OwnerProbe and guard.OwnerProbe() or "no lock holder"
         guard.byOwner[owner] = (guard.byOwner[owner] or 0) + 1
-        guard.RecordGap(now, owner)
         if now - bumpAt >= SG.BumpGap then
             bumpAt = now
             guard.Extra()
@@ -654,32 +645,10 @@ stats.syncGuard = (function()
         end
     end
 
-    -- Diagnostics (session 8): how long before each refusal did our character last jump, and under which lock holder.
+    -- Last teleport-style jump (tp.at is functional: nav.SettleLeft waits on it). The session-8
+    -- gap-bucket diagnostics that consumed this were write-only and are removed.
     guard.tp = {at = 0, owner = "none", dist = 0, count = 0}
-    guard.gapLog = {}
-    guard.gapBuckets = {["<0.2"] = 0, ["0.2-0.4"] = 0, ["0.4-0.8"] = 0, ["0.8-1.5"] = 0, [">1.5"] = 0, ["no tp seen"] = 0}
     local TELEPORT_JUMP = 12 -- studs in one frame; walking and the 150 studs/s angpao steps stay far below this
-    function guard.RecordGap(now, holder)
-        local tp = guard.tp
-        local bucket, gap = "no tp seen", nil
-        if tp.count > 0 then
-            gap = now - tp.at
-            bucket = gap < 0.2 and "<0.2" or gap < 0.4 and "0.2-0.4" or gap < 0.8 and "0.4-0.8" or gap < 1.5 and "0.8-1.5" or ">1.5"
-        end
-        guard.gapBuckets[bucket] += 1
-        local log = guard.gapLog
-        log[#log + 1] = string.format("t=%.1f gap=%s tpBy=%s tpDist=%.0f holder=%s", now, gap and string.format("%.2f", gap) or "n/a", tp.owner, tp.dist, holder)
-        if #log > 40 then
-            table.remove(log, 1)
-        end
-    end
-    function guard.ResetDiag()
-        guard.tp.count = 0
-        guard.gapLog = {}
-        for key in pairs(guard.gapBuckets) do
-            guard.gapBuckets[key] = 0
-        end
-    end
 
     function guard.Destroy()
         for _, connection in ipairs(conns) do
@@ -694,11 +663,17 @@ stats.syncGuard = (function()
     -- unhooked (no refusal counting, no adaptive wait, popup visible). Hide-popups/extra-wait still follow their own settings.
     if true then
         local lastPos
+        local cachedChar, cachedRoot
         table.insert(conns, game:GetService("RunService").Heartbeat:Connect(function()
             local character = LocalPlayer.Character
-            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local root = cachedRoot
+            if character ~= cachedChar or not root or root.Parent ~= character then
+                cachedChar = character
+                root = character and character:FindFirstChild("HumanoidRootPart") or nil
+                cachedRoot = root
+                lastPos = nil   -- no jump baseline across a refetch, same as the old no-root path
+            end
             if not root then
-                lastPos = nil
                 return
             end
             local pos = root.Position
@@ -721,7 +696,7 @@ stats.syncGuard = (function()
             end
         end)
         task.spawn(function()
-            local gui = LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("NotificationGui", 15)
+            local gui = LocalPlayer:WaitForChild("PlayerGui", 15):WaitForChild("NotificationGui", 15)
             local frames = gui and gui:WaitForChild("Frames", 15)
             local list = frames and frames:WaitForChild("Notifications", 15)
             if list and not isStale() then
@@ -741,29 +716,32 @@ stats.syncGuard = (function()
     end
     return guard
 end)()
-local WorkerRemotes = Remotes:WaitForChild("WorkerRemotes")
-local RollWorker = WorkerRemotes:WaitForChild("RollWorker")
-local HireWorker = WorkerRemotes:WaitForChild("HireWorker")
-local GetWaitingWorkers = WorkerRemotes:WaitForChild("GetWaitingWorkers")
-local WorkerConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorkerConfig"))
-local CounterRemotes = Remotes:WaitForChild("CounterRemotes")
-local GetCounterInfo = CounterRemotes:WaitForChild("GetCounterInfo")
-local AssignNPC = CounterRemotes:WaitForChild("AssignNPC")
-local CounterActionResult = CounterRemotes:WaitForChild("CounterActionResult")
-local CounterSnapshot = CounterRemotes:WaitForChild("CounterSnapshot")
-local KitchenRemotes = Remotes:WaitForChild("KitchenRemotes")
-local StoveCookingStarted = KitchenRemotes:WaitForChild("StoveCookingStarted")
-local StoveCookingFinished = KitchenRemotes:WaitForChild("StoveCookingFinished")
-local NPCRemotes = Remotes:WaitForChild("NPCRemotes")
-local NPCArrivedAtSpot1 = NPCRemotes:WaitForChild("NPCArrivedAtSpot1")
-local NPCDespawned = NPCRemotes:WaitForChild("NPCDespawned")
-local SoftdrinkOrdersUpdated = NPCRemotes:WaitForChild("SoftdrinkOrdersUpdated")
-local GiveSoftdrink = Remotes:WaitForChild("ShopRemotes"):WaitForChild("GiveSoftdrink")
-local WorkerShiftEnded = WorkerRemotes:WaitForChild("WorkerShiftEnded")
-local WorkerAppeared = WorkerRemotes:WaitForChild("WorkerAppeared")
-local WorkerDisappeared = WorkerRemotes:WaitForChild("WorkerDisappeared")
+-- timeouts: an unbounded WaitForChild here yielded the whole load forever if any instance was
+-- missing (wrong place / game update renamed a remote); with a timeout the nil index errors
+-- loudly instead of hanging silently. Present instances return instantly, so no cost in-game.
+local WorkerRemotes = Remotes:WaitForChild("WorkerRemotes", 10)
+local RollWorker = WorkerRemotes:WaitForChild("RollWorker", 10)
+local HireWorker = WorkerRemotes:WaitForChild("HireWorker", 10)
+local GetWaitingWorkers = WorkerRemotes:WaitForChild("GetWaitingWorkers", 10)
+local WorkerConfig = require(ReplicatedStorage:WaitForChild("Modules", 10):WaitForChild("WorkerConfig", 10))
+local CounterRemotes = Remotes:WaitForChild("CounterRemotes", 10)
+local GetCounterInfo = CounterRemotes:WaitForChild("GetCounterInfo", 10)
+local AssignNPC = CounterRemotes:WaitForChild("AssignNPC", 10)
+local CounterActionResult = CounterRemotes:WaitForChild("CounterActionResult", 10)
+local CounterSnapshot = CounterRemotes:WaitForChild("CounterSnapshot", 10)
+local KitchenRemotes = Remotes:WaitForChild("KitchenRemotes", 10)
+local StoveCookingStarted = KitchenRemotes:WaitForChild("StoveCookingStarted", 10)
+local StoveCookingFinished = KitchenRemotes:WaitForChild("StoveCookingFinished", 10)
+local NPCRemotes = Remotes:WaitForChild("NPCRemotes", 10)
+local NPCArrivedAtSpot1 = NPCRemotes:WaitForChild("NPCArrivedAtSpot1", 10)
+local NPCDespawned = NPCRemotes:WaitForChild("NPCDespawned", 10)
+local SoftdrinkOrdersUpdated = NPCRemotes:WaitForChild("SoftdrinkOrdersUpdated", 10)
+local GiveSoftdrink = Remotes:WaitForChild("ShopRemotes", 10):WaitForChild("GiveSoftdrink", 10)
+local WorkerShiftEnded = WorkerRemotes:WaitForChild("WorkerShiftEnded", 10)
+local WorkerAppeared = WorkerRemotes:WaitForChild("WorkerAppeared", 10)
+local WorkerDisappeared = WorkerRemotes:WaitForChild("WorkerDisappeared", 10)
 local okFood, FoodConfig = pcall(function()
-    return require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("FoodConfig"))
+    return require(ReplicatedStorage:WaitForChild("Modules", 10):WaitForChild("FoodConfig", 10))
 end)
 
 -- Every feature that moves the character takes a turn through this lock, so only one of them moves it at a time.
@@ -802,14 +780,22 @@ function stats.eventLock.State()
     local rain = E.rainOn and Workspace:GetAttribute(E.rainAttr) == true
     local goblin = false
     if E.xmasOn then
-        local folder = Workspace:FindFirstChild(E.goblinFolder)
-        if folder then
-            for _, child in ipairs(folder:GetChildren()) do
-                if child:IsA("Model") then
-                    goblin = true
-                    break
+        -- cached 0.15s: State() is called per frame (Carol guard) and per movement-waiter slice;
+        -- a 0.15s-old answer changes nothing (the Xmas loop itself scans the folder every 0.03s)
+        local now = os.clock()
+        if E._gobAt and now - E._gobAt < 0.15 then
+            goblin = E._gobCache == true
+        else
+            local folder = Workspace:FindFirstChild(E.goblinFolder)
+            if folder then
+                for _, child in ipairs(folder:GetChildren()) do
+                    if child:IsA("Model") then
+                        goblin = true
+                        break
+                    end
                 end
             end
+            E._gobAt, E._gobCache = now, goblin
         end
     end
     local gift = E.giftOn and Workspace:GetAttribute(E.giftAttr) == true
@@ -1392,12 +1378,21 @@ local function getModelRoot(model)
 end
 
 local function getCharacterParts()
+    -- cached on stats: this runs inside several poll loops; refetch only when the
+    -- character object changes or a cached part leaves the character
     local character = LocalPlayer.Character
+    local cache = stats.charParts
+    if cache and cache.character == character and cache.root.Parent == character
+        and cache.humanoid.Parent == character and cache.humanoid.Health > 0 then
+        return cache.character, cache.humanoid, cache.root
+    end
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     local root = character and character:FindFirstChild("HumanoidRootPart")
     if humanoid and humanoid.Health > 0 and root then
+        stats.charParts = {character = character, humanoid = humanoid, root = root}
         return character, humanoid, root
     end
+    stats.charParts = nil
     return nil
 end
 
@@ -1600,7 +1595,10 @@ local function nearestSleeper(fromPos)
     local now = os.clock()
     local best, bestDist
     for model in pairs(knownWorkers) do
-        if model:IsDescendantOf(Workspace) and model:GetAttribute("IsSleeping") == true then
+        if not model:IsDescendantOf(Workspace) then
+            knownWorkers[model] = nil   -- pruned here (free: already iterating) instead of by periodic rescans
+            skipUntil[model] = nil
+        elseif model:GetAttribute("IsSleeping") == true then
             local blocked = skipUntil[model]
             if not blocked or blocked <= now then
                 local part = getModelRoot(model)
@@ -1620,12 +1618,9 @@ local function wakeLoop()
     local W = CONFIG.WakeBot
     stats.wake.status = "running"
     log("Wake bot started (weapon=" .. W.WeaponName .. ")")
-    local lastScan = 0
+    -- no periodic rescan: Start() seeds the registry with scanWorkers(), DescendantAdded maintains
+    -- it, and nearestSleeper prunes models that left the workspace
     while wakeRunning do
-        if os.clock() - lastScan >= W.ScanInterval then
-            lastScan = os.clock()
-            scanWorkers()
-        end
         local _, _, root = getCharacterParts()
         if root then
             local sleeper = nearestSleeper(root.Position)
@@ -1667,6 +1662,12 @@ local angpaoLoopAlive = false
 --   * inside a turn jumps onto one angpao, lets the position sync, sends CollectAngpao(id) itself, then moves on
 --   * ends the turn when nothing is left, the time cap is hit, or an event-critical feature is waiting, and puts
 --     the character back exactly where it was, so every other feature still finds it where it left it
+-- v139 correction (far-collect disproven): two live tests credited from 212/300 studs, but both
+-- ran while this script's own teleport collector was sweeping spawns in the same measurement
+-- window (console seq53-59) - it grabbed those targets legitimately. Clean isolated retests
+-- (collector stopped, stationary, at-plot and off-plot, sends at +1/+6/+16/+36s after a jump)
+-- all refuse: the 12-stud server check above is real. Do not retry far-collect without stopping
+-- this collector first.
 local function placeKeepingRotation(root, pos)
     local rotation = root.CFrame - root.CFrame.Position
     root.CFrame = CFrame.new(pos) * rotation
@@ -2774,18 +2775,6 @@ local function loadWeaponConfig(moduleName)
     return ok and type(cfg) == "table" and cfg or {}
 end
 
--- throwOnly tools never swing; throwWhenNormal tools only swing after a transform, which is not handled here
-local function canSwingWeapon(name)
-    local cfg = loadWeaponConfig("MeleeWeaponConfig")[name]
-    return cfg ~= nil and not cfg.throwOnly and not cfg.throwWhenNormal
-end
-
--- consumables and the candy guns use other aim paths that are not covered by this feature
-local function canThrowWeapon(name)
-    local cfg = loadWeaponConfig("ThrowWeaponConfig")[name]
-    return cfg ~= nil and not cfg.consumable and not cfg.gunForm and not cfg.throwWhenTransformed
-end
-
 local function listRunawayWeapons(mode)
     local function check(name)
         local info = RW.info(name)
@@ -3014,15 +3003,6 @@ end
 -- (RW.standIn) does the actual catching; RestorePreviousTool brings the preview back afterwards. Previews are never planned as owned.
 function RW.isPreview(tool)
     return tool ~= nil and tool:GetAttribute("WP_Preview") == true
-end
-
-function RW.previewHeld()
-    local character = LocalPlayer.Character
-    local tool = character and findHeldTool(character)
-    if tool and RW.isPreview(tool) then
-        return tool
-    end
-    return nil
 end
 
 -- The tool in the character's hand and the role its current form gives it: {tool, name, role, transformed}, or nil and a reason.
@@ -5130,12 +5110,12 @@ end
 ----------------------------------------------------------------------
 do
     local okIngredients, IngredientsConfig = pcall(function()
-        return require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("IngredientsConfig"))
+        return require(ReplicatedStorage:WaitForChild("Modules", 10):WaitForChild("IngredientsConfig", 10))
     end)
     local okExpansion, ExpansionConfig = pcall(function()
-        return require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("ExpansionConfig"))
+        return require(ReplicatedStorage:WaitForChild("Modules", 10):WaitForChild("ExpansionConfig", 10))
     end)
-    local BuyIngredient = Remotes:WaitForChild("ShopRemotes"):WaitForChild("BuyIngredient")
+    local BuyIngredient = Remotes:WaitForChild("ShopRemotes", 10):WaitForChild("BuyIngredient", 10)
 
     local function heldSoftdrinks(key)
         local character = LocalPlayer.Character
@@ -5549,7 +5529,7 @@ do
             if not plot then return "furniture audit: no plot found" end
             local function loadCfg(modName)
                 local ok, cfg = pcall(function()
-                    return require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild(modName))
+                    return require(game:GetService("ReplicatedStorage"):WaitForChild("Modules", 10):WaitForChild(modName, 10))
                 end)
                 return ok and cfg or nil
             end
@@ -5898,14 +5878,14 @@ end
 --   a pot output (Kaldero) ends with CarriedKaldero on the character; holding ManualDisplay.Kaldero.PutDownPrompt stocks it
 ;(function()
     local okCookCfg, CookCfg = pcall(function()
-        return require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("ManualCookingConfig"))
+        return require(ReplicatedStorage:WaitForChild("Modules", 10):WaitForChild("ManualCookingConfig", 10))
     end)
     okCookCfg = okCookCfg and type(CookCfg) == "table" and type(CookCfg.Recipes) == "table"
 
-    local CookingRemotes = Remotes:WaitForChild("CookingRemotes")
-    local CookStart = CookingRemotes:WaitForChild("Start")
-    local CookAction = CookingRemotes:WaitForChild("Action")
-    local CookState = CookingRemotes:WaitForChild("State")
+    local CookingRemotes = Remotes:WaitForChild("CookingRemotes", 10)
+    local CookStart = CookingRemotes:WaitForChild("Start", 10)
+    local CookAction = CookingRemotes:WaitForChild("Action", 10)
+    local CookState = CookingRemotes:WaitForChild("State", 10)
 
     local cooksRunning = false
     local cooksRun = 0
@@ -7226,29 +7206,6 @@ end
         return nil
     end
 
-    -- Walks to a spot (legit replicated movement; teleports get rubber-banded or
-    -- refused by the anticheat once the character is flagged, which also makes
-    -- prompt fires fail because the server-side position never arrives).
-    local function walkToPoint(point, timeout)
-        local _, humanoid, root = getCharacterParts()
-        if not (humanoid and root and humanoid.Health > 0) then
-            return false
-        end
-        humanoid:MoveTo(point)
-        local t = 0
-        while t < (timeout or 2.2) do
-            if (root.Position - point).Magnitude < 3.2 then
-                return true
-            end
-            task.wait(0.15)
-            t += 0.15
-            if humanoid.Health <= 0 then
-                return false
-            end
-        end
-        return (root.Position - point).Magnitude < 3.4
-    end
-
     -- Stands on the floor at the prompt's own level near a point. Tables exist on
     -- several floors, so the floor search starts just above the prompt (a cast from
     -- high above lands on the roof instead, and prompts refuse fires from up there).
@@ -7972,24 +7929,6 @@ end
             end
         end
         return best
-    end
-
-    local function waiterCountFor(dish)
-        local plot = getPlot()
-        local npcs = plot and Workspace:FindFirstChild("ClientNPCs")
-        if not npcs then
-            return 0
-        end
-        local count = 0
-        for _, model in ipairs(npcs:GetChildren()) do
-            if ORDER_DISH[model:GetAttribute("Order")] == dish and model:GetAttribute("NPCPlotName") == plot.Name then
-                local humanoid = model:FindFirstChildOfClass("Humanoid")
-                if humanoid and (humanoid.Sit or humanoid:GetState() == Enum.HumanoidStateType.Seated) then
-                    count += 1
-                end
-            end
-        end
-        return count
     end
 
     -- Exact orders of the customers who are seated right now (assigned a table)
@@ -8862,12 +8801,12 @@ end)()
 ----------------------------------------------------------------------
 do
     local CollectionService = game:GetService("CollectionService")
-    local Modules = ReplicatedStorage:WaitForChild("Modules")
+    local Modules = ReplicatedStorage:WaitForChild("Modules", 10)
     local okGarbage, GarbageConfig = pcall(function()
-        return require(Modules:WaitForChild("GarbageConfig"))
+        return require(Modules:WaitForChild("GarbageConfig", 10))
     end)
     local okTime, TimeConfig = pcall(function()
-        return require(Modules:WaitForChild("TimeConfig"))
+        return require(Modules:WaitForChild("TimeConfig", 10))
     end)
 
     local garbageRunning = false
@@ -10709,21 +10648,6 @@ do
         return list
     end
 
-    -- farthest distance the learner has not seen refused, counting from the nearest band outward
-    local function learnedReach()
-        local reach = 0
-        for i, bound in ipairs(XC.Rings) do
-            if ringState(stats.xmas.rings[i], XC.MinSamples) == "closed" then
-                break
-            end
-            reach = bound
-        end
-        if reach > 0 then
-            return reach
-        end
-        return XC.Reach
-    end
-
     -- bands the server accepted / judged, for the Events tab
     function api.Events.Xmas.RingText()
         local parts, from = {}, 0
@@ -10980,7 +10904,10 @@ do
                     swingOnce(run, r, tool, targets)
                 end
             end
-            S.status = string.format("fighting (%s): %d goblins, %d in reach, %s swing every %.2fs", weaponLabel, S.alive, S.boxNow, S.path, S.interval)   -- v103: weapon shown in status
+            if now - (S._statusAt or 0) >= 0.25 then   -- throttled: this loop ticks every 0.03s; the UI label does not need 33 formats/s
+                S._statusAt = now
+                S.status = string.format("fighting (%s): %d goblins, %d in reach, %s swing every %.2fs", weaponLabel, S.alive, S.boxNow, S.path, S.interval)   -- v103: weapon shown in status
+            end
             task.wait(0.03)
         end
         finishFight()
@@ -11351,16 +11278,19 @@ api.AdminAbuse = (function()
             end))
         end
 
-        -- the nearest gift that has landed and is not parked
-        local function nearestLanded(fromPos)
+        -- the landed gift that despawns soonest (oldest LandAt, ties broken by distance), not
+        -- parked and not fired at within the sweep's refire window. Rain drops land 60 at a time
+        -- and despawn on a timer, so urgency order beats nearest-first chasing.
+        local function oldestLanded(fromPos)
             local serverNow = Workspace:GetServerTimeNow()
             local clock = os.clock()
-            local best, bestDist
+            local best, bestLand, bestDist
             for _, gift in pairs(gifts) do
-                if gift.LandAt <= serverNow and gift.skipUntil <= clock then
+                if gift.LandAt <= serverNow and gift.skipUntil <= clock
+                    and (not gift.firedAt or clock - gift.firedAt > 0.25) then
                     local dist = (gift.Pos - fromPos).Magnitude
-                    if not bestDist or dist < bestDist then
-                        best, bestDist = gift, dist
+                    if not best or gift.LandAt < bestLand or (gift.LandAt == bestLand and dist < bestDist) then
+                        best, bestLand, bestDist = gift, gift.LandAt, dist
                     end
                 end
             end
@@ -11454,20 +11384,62 @@ api.AdminAbuse = (function()
                 if nowRoot ~= root then
                     return collected, failed  -- respawned: nothing to restore
                 end
-                local target = nearestLanded(root.Position)
-                if not target then
-                    break
-                end
-                local ok, picked = pcall(pickup, root, target)
-                if ok and picked then
-                    collected += 1
-                else
-                    if not ok then
-                        warn("[KarinderyaWorkers] " .. spec.label .. " error: " .. tostring(picked))
+                if C.FastSweep then
+                    -- v140 rain sweep: teleport -> fire target+cluster -> hop on (ping-paced), NO
+                    -- settle/confirm wait per drop. The classic path (blind settle + confirm poll
+                    -- per drop) caps at ~2-3 drops/s while a shot lands 60 at once, so drops
+                    -- despawned mid-queue. Sweep passes repeat over whatever the server did not
+                    -- consume (early sends can refuse while the position is still syncing);
+                    -- firedAt marks each attempt so a hop never re-fires the same gift.
+                    local target = oldestLanded(root.Position)
+                    if not target then
+                        break
                     end
-                    failed += 1
-                    S.skipped += 1
-                    target.skipUntil = os.clock() + C.SkipSeconds
+                    local okSweep, errSweep = pcall(function()
+                        placeKeepingRotation(root, stats.calm.Land(target.Pos + C.StandOffset, root.Parent, target.Pos, 8))
+                        local standPos = root.Position
+                        local serverNow = Workspace:GetServerTimeNow()
+                        local clock = os.clock()
+                        local fired = 0
+                        for id, gift in pairs(gifts) do
+                            if gift.LandAt <= serverNow and gift.skipUntil <= clock
+                                and (not gift.firedAt or clock - gift.firedAt > 0.25)
+                                and (gift.Pos - standPos).Magnitude <= clusterRadius then
+                                remotes.collect:FireServer(id)
+                                gift.firedAt = clock
+                                fired += 1
+                            end
+                        end
+                        if fired == 0 then
+                            remotes.collect:FireServer(target.Id)
+                            target.firedAt = clock
+                            fired += 1
+                        end
+                        collected += fired
+                        task.wait(settleTime(C))   -- hop pacing: let the server copy catch up before the next landing
+                    end)
+                    if not okSweep then
+                        warn("[KarinderyaWorkers] " .. spec.label .. " sweep error: " .. tostring(errSweep))
+                        failed += 1
+                        S.skipped += 1
+                        target.skipUntil = os.clock() + C.SkipSeconds
+                    end
+                else
+                    local target = oldestLanded(root.Position)
+                    if not target then
+                        break
+                    end
+                    local ok, picked = pcall(pickup, root, target)
+                    if ok and picked then
+                        collected += 1
+                    else
+                        if not ok then
+                            warn("[KarinderyaWorkers] " .. spec.label .. " error: " .. tostring(picked))
+                        end
+                        failed += 1
+                        S.skipped += 1
+                        target.skipUntil = os.clock() + C.SkipSeconds
+                    end
                 end
             end
             if C.ReturnToOrigin and not isStale() then
@@ -11493,7 +11465,7 @@ api.AdminAbuse = (function()
                 local _, _, root = getCharacterParts()
                 if not root then
                     task.wait(0.5)
-                elseif not nearestLanded(root.Position) then
+                elseif not oldestLanded(root.Position) then
                     task.wait(C.IdlePoll)
                 elseif acquireMovement(spec.owner, C.MovementTimeout) then
                     S.status = "collecting"
@@ -13094,9 +13066,9 @@ api.Layout = (function()
     local L = CONFIG.Layout
     local HttpService = game:GetService("HttpService")
     local LP = game:GetService("Players").LocalPlayer
-    local FurnitureConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("FurnitureConfig"))
-    local PlaceFurniture = Remotes:WaitForChild("PlaceFurnitureEvent")
-    local RemoveFurniture = Remotes:WaitForChild("RemoveFurnitureEvent")
+    local FurnitureConfig = require(ReplicatedStorage:WaitForChild("Modules", 10):WaitForChild("FurnitureConfig", 10))
+    local PlaceFurniture = Remotes:WaitForChild("PlaceFurnitureEvent", 10)
+    local RemoveFurniture = Remotes:WaitForChild("RemoveFurnitureEvent", 10)
     local S = {status = "idle", last = ""}
     stats.layout = S
     local module = {}
@@ -13661,11 +13633,11 @@ end)()
 --   ShopRestocked (RemoteEvent) fires on every restock.
 ----------------------------------------------------------------------
 do
-    local Modules = ReplicatedStorage:WaitForChild("Modules")
-    local ShopRemotes = Remotes:WaitForChild("ShopRemotes")
-    local GetShopInfo = ShopRemotes:WaitForChild("GetShopInfo")
-    local BuyFurniture = ShopRemotes:WaitForChild("BuyFurniture")
-    local ShopRestocked = ShopRemotes:WaitForChild("ShopRestocked")
+    local Modules = ReplicatedStorage:WaitForChild("Modules", 10)
+    local ShopRemotes = Remotes:WaitForChild("ShopRemotes", 10)
+    local GetShopInfo = ShopRemotes:WaitForChild("GetShopInfo", 10)
+    local BuyFurniture = ShopRemotes:WaitForChild("BuyFurniture", 10)
+    local ShopRestocked = ShopRemotes:WaitForChild("ShopRestocked", 10)
     local SC = CONFIG.Shop
     local restockSeq, restockConn = 0, nil
     local categories = {}
