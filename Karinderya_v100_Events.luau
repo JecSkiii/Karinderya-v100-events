@@ -38,6 +38,10 @@
 -- v131 (user request): ALL features OFF by default on load - CONFIG.AutoStart=false (only the invisible Anti-AFK still arms itself, per its longstanding exception; no farming feature starts until toggled).
 -- v132 (user reports): AssignAll now defaults OFF too (both modes off at load = assign nothing until enabled); engaging either filter toggle ON also starts the assign loop (was config-only, looked dead when loop wasn't running); dropdown close no longer uses the Escape-key fallback (opened Roblox settings) - immediate dd:Close() + one delayed re-close only.
 -- v133 (user request): Home "All features" master now also drives Assign-all-NPCs - ON sets AssignAll=true (SelectedOnly off), OFF clears both assign modes (in addition to StopAll).
+-- v134 (user report: "quest tab doesnt work anymore I turned it all on"): AutoQuest master restored - FEATURES.autoquest entry + FEATURE_ORDER (so Home All-features and counts include it; StopAll already stopped it first) + LAYOUT.Quests row in both UIs + AutoStart gate start. Root cause was v107 removing the row/entry/order: only CONFIG sub-toggles + ClaimNow button remained, module unreachable. Module itself unchanged (only stops helpers it started).
+-- v135 (user correction of v134): NO AutoQuest master row ("Auto quests (claim + do)" removed again, with its FEATURES entry/FEATURE_ORDER/LAYOUT row/AutoStart start). Instead the five Quests option toggles drive the module directly: any option on -> api.AutoQuest.Start(), all off -> Stop() (module gates ClaimQuests/ClaimChests/DoQuests/CollectTrash/UseGrocery dynamically per tick, so each option works alone and together). Home All-features ON also starts the module when any option is on; OFF still StopAll (stops AutoQuest first).
+-- v136 (user request): all Quests options OFF by default (CONFIG.AutoQuest ClaimQuests/ClaimChests/DoQuests/CollectTrash/UseGrocery/Enabled = false) - quest module stays off at load and under All-features until the user enables an option in the Quests tab (v135 reconcile unchanged).
+-- v137 (user request): Home All-features ON now also enables ALL quest options (ClaimQuests/ClaimChests/DoQuests/CollectTrash/UseGrocery = true) and starts the quest module; All-features OFF clears them false again (StopAll stops the module first). Load defaults remain off (v136).
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -12337,12 +12341,12 @@ end)()
 -- not running when this was written, so that path is untested. Halloween "Candy" quests (candy from customers) cannot be automated.
 ----------------------------------------------------------------------
 CONFIG.AutoQuest = {
-    Enabled = true,            -- auto-start on load
-    ClaimQuests = true,        -- claim every finished quest
-    ClaimChests = true,        -- claim every chest whose weekly points are reached
-    DoQuests = true,           -- switch on the helper features the open quests need, and off again when they are done
-    CollectTrash = true,       -- sweep up trash for Trash quests
-    UseGrocery = true,         -- Serve, Dishes and Ihaw quests also switch on "Auto buy ingredients" (it spends Cash)
+    Enabled = false,           -- v136: quest options all off by default (user request); module only runs when an option is on
+    ClaimQuests = false,       -- claim every finished quest (off by default)
+    ClaimChests = false,       -- claim every chest whose weekly points are reached (off by default)
+    DoQuests = false,          -- switch on the helper features the open quests need, and off again when they are done (off by default)
+    CollectTrash = false,      -- sweep up trash for Trash quests (off by default)
+    UseGrocery = false,        -- Serve, Dishes and Ihaw quests also switch on "Auto buy ingredients" (it spends Cash) (off by default)
     PollSeconds = 20,          -- full re-read of the quest list even without a server push
     Tick = 1,                  -- seconds between evaluations
     InvokeTimeout = 8,         -- a remote call that does not answer within this is abandoned
@@ -15611,7 +15615,7 @@ local function buildUi()
     end)
 
     local LAYOUT = {
-        Quests = {}, -- v113: Santa Bubbles section removed (superseded by NPC assign filter in mode tabs)
+        Quests = {}, -- v135: no AutoQuest master row (user request); the option toggles below drive the module (any on = running)
         Karinderya = {
             {"Cleanup", {"garbage"}},
             {"Gifts", {"santagift"}},
@@ -15749,8 +15753,13 @@ local function buildUi()
                             for _, id in ipairs(FEATURE_ORDER) do
                                 if id ~= "reroll" and id ~= "santaonly" then pcall(FEATURES[id].setOn, true) end
                             end
+                            local Q = CONFIG.AutoQuest -- v137: All-features ON enables all quest options + module (load defaults stay off, v136)
+                            Q.ClaimQuests = true; Q.ClaimChests = true; Q.DoQuests = true; Q.CollectTrash = true; Q.UseGrocery = true
+                            pcall(api.AutoQuest.Start)
                         else
                             CONFIG.AssignFilter.AssignAll = false; CONFIG.AssignFilter.SelectedOnly = false -- v133: master OFF clears assign modes too
+                            local Qoff = CONFIG.AutoQuest -- v137: master OFF clears quest options too
+                            Qoff.ClaimQuests = false; Qoff.ClaimChests = false; Qoff.DoQuests = false; Qoff.CollectTrash = false; Qoff.UseGrocery = false
                             api.StopAll()
                         end
                     end,
@@ -15918,7 +15927,15 @@ local function buildUi()
                         id = "quest_" .. field,
                         title = title,
                         isOn = function() return CONFIG.AutoQuest[field] == true end,
-                        setOn = function(on) CONFIG.AutoQuest[field] = on and true or false end,
+                        setOn = function(on) -- v135: options drive the module directly (any on = running, all off = stopped)
+                            CONFIG.AutoQuest[field] = on and true or false
+                            local Q = CONFIG.AutoQuest
+                            if Q.ClaimQuests or Q.ClaimChests or Q.DoQuests or Q.CollectTrash or Q.UseGrocery then
+                                pcall(api.AutoQuest.Start)
+                            else
+                                pcall(api.AutoQuest.Stop)
+                            end
+                        end,
                         getText = function() return hint end,
                     })
                 end
@@ -17068,8 +17085,13 @@ local function buildUi()
                         pcall(FEATURES[id].setOn, true)
                     end
                 end
+                local Q = CONFIG.AutoQuest -- v137: All-features ON enables all quest options + module (load defaults stay off, v136)
+                Q.ClaimQuests = true; Q.ClaimChests = true; Q.DoQuests = true; Q.CollectTrash = true; Q.UseGrocery = true
+                pcall(api.AutoQuest.Start)
             else
                 CONFIG.AssignFilter.AssignAll = false; CONFIG.AssignFilter.SelectedOnly = false -- v133: master OFF clears assign modes too
+                local Qoff = CONFIG.AutoQuest -- v137: master OFF clears quest options too
+                Qoff.ClaimQuests = false; Qoff.ClaimChests = false; Qoff.DoQuests = false; Qoff.CollectTrash = false; Qoff.UseGrocery = false
                 api.StopAll()
             end
         end,
@@ -17413,7 +17435,15 @@ local function buildUi()
             id = id,
             title = title,
             isOn = function() return CONFIG.AutoQuest[field] == true end,
-            setOn = function(on) CONFIG.AutoQuest[field] = on and true or false end,
+            setOn = function(on) -- v135: options drive the module directly (any on = running, all off = stopped)
+                CONFIG.AutoQuest[field] = on and true or false
+                local Q = CONFIG.AutoQuest
+                if Q.ClaimQuests or Q.ClaimChests or Q.DoQuests or Q.CollectTrash or Q.UseGrocery then
+                    pcall(api.AutoQuest.Start)
+                else
+                    pcall(api.AutoQuest.Stop)
+                end
+            end,
             getText = function() return hint end,
         })
     end
@@ -17819,7 +17849,7 @@ task.spawn(function()
     if CONFIG.Events.Xmas.Enabled then
         api.Events.Xmas.Start()
     end
-    -- v107: AutoQuest removed from AutoStart at user request (no UI row either; api.AutoQuest kept for API compatibility)
+    -- v135: AutoQuest has no master row/AutoStart start (user request); it starts from its Quests options (any on) or All-features ON
     end -- CONFIG.AutoStart
 end) -- session 34: entry-gate spawn
 
