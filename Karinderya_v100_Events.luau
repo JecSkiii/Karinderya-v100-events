@@ -33,6 +33,11 @@
 -- v129 (user request): pressing either mode Auto-all ON also re-enables Assign-all-NPCs (symmetric with v128 OFF disabling it).
 -- v130 (user report: goblin fight ineffective, never positions mid-group to hit 3-5 at once like manual play): lock-step follow now drives movement from planSpot (per-goblin + 6-stud local-centroid centers x 8 facings for the swing box; radius-45 coverage for CandyCane V2 orbit) instead of v103 stand-behind-one-goblin scoring. Character lock-steps to the best-coverage spot facing the cluster.
 -- v127 (user request): Layout "Starter mode" button REMOVED from both UIs; replaced by a furniture chooser - Table/Chair dropdowns labelled "Name ★stars ×stock" (from FurnitureConfig + FurnitureInventory) plus Apply (api.Layout.ApplyChosen: backup snapshot, then swap every table/chair to the picks, stock permitting).
+-- v130 (user request): NPC filter restructured into two mutually-exclusive toggles in both mode tabs - "Assign all NPCs" (assign everyone) and new "Assign selected only" (checklist governs, unchecked rejected); turning one ON turns the other OFF; BOTH OFF = assign no NPCs (assignLoop pauses, status "assign disabled"). Mode masters OFF clear both modes; master ON sets AssignAll (SelectedOnly off).
+-- v131: NPC dropdown doClose nil-guards dd (init callbacks fire during Dropdown() construction, before dd is assigned - console spam ":16059 attempt to index nil with Close").
+-- v131 (user request): ALL features OFF by default on load - CONFIG.AutoStart=false (only the invisible Anti-AFK still arms itself, per its longstanding exception; no farming feature starts until toggled).
+-- v132 (user reports): AssignAll now defaults OFF too (both modes off at load = assign nothing until enabled); engaging either filter toggle ON also starts the assign loop (was config-only, looked dead when loop wasn't running); dropdown close no longer uses the Escape-key fallback (opened Roblox settings) - immediate dd:Close() + one delayed re-close only.
+-- v133 (user request): Home "All features" master now also drives Assign-all-NPCs - ON sets AssignAll=true (SelectedOnly off), OFF clears both assign modes (in addition to StopAll).
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -128,7 +133,7 @@ local function isStale()
 end
 
 local CONFIG = {
-    AutoStart = true,
+    AutoStart = false, -- v131: nothing auto-starts on load (user request); toggle features manually
     Reroll = {
         Enabled = false,          -- auto-start on load; off by default because it spends Cash (use the UI switch)
                                   -- once switched on it keeps watching: it rerolls and hires again every time a ticked Role's shift ends
@@ -354,8 +359,9 @@ local CONFIG = {
         FurnitureAuditOnStart = true, -- v101: log placed tables/chairs + total stars on Start (measure the low-tier -> more-bubbles effect instead of guessing)
     },
     AssignFilter = {
-        AssignAll = true,   -- v113: ON = assign every front NPC; OFF = assign only Templates-checked fronts, reject the rest (RejectNPC)
-        Templates = {},     -- v113: [TemplateName] = true to assign (prefilled all-true on first UI build)
+        AssignAll = false,     -- v132: OFF by default too (both modes off = assign no NPCs until enabled)
+        SelectedOnly = false,  -- v130: ON = assign only Templates-checked fronts, reject the rest; both off = assign no NPCs
+        Templates = {},        -- v126: [TemplateName] = true to assign (defaults all-unchecked)
     },
     Grocery = {
         Enabled = true,
@@ -4152,7 +4158,7 @@ local function assignLoop(run)
     local rejectRemote = CounterRemotes:FindFirstChild("RejectNPC") -- v113: NPC filter reject remote (resolved once per assign run)
     local function filterRejects(front) -- v113: true when filter active (AssignAll off) and this template is unchecked
         local F = CONFIG.AssignFilter
-        if not F or F.AssignAll == true then
+        if not F or F.AssignAll == true or F.SelectedOnly ~= true then
             return false
         end
         local tpl = front.TemplateName
@@ -4200,6 +4206,8 @@ local function assignLoop(run)
                 setAssignStatus("waiting for customers")
             elseif npcBlocked[front.NpcId] and npcBlocked[front.NpcId] > now then
                 -- keep the reason shown by the previous attempt
+            elseif CONFIG.AssignFilter.AssignAll ~= true and CONFIG.AssignFilter.SelectedOnly ~= true then
+                setAssignStatus("assign disabled (enable Assign all or Assign selected only)") -- v130: both modes off -> assign no NPCs
             elseif filterRejects(front) then
                 local okR, msgR = requestReject(run, front) -- v113: unchecked template -> turn away instead of seating
                 if okR then
@@ -15062,10 +15070,10 @@ local function buildUi()
             setOn = function(on)
                 log("Auto all (Simple mode) clicked -> " .. (on and "ON" or "OFF"))
                 if on then
-                    CONFIG.AssignFilter.AssignAll = true -- v129: master ON re-enables Assign-all-NPCs
+                    CONFIG.AssignFilter.AssignAll = true; CONFIG.AssignFilter.SelectedOnly = false -- v129/v130: master ON re-enables Assign-all (selected-only off)
                     pcall(api.Assign.Start); pcall(api.Serve.Start); pcall(api.Softdrink.Start); pcall(api.Ihaw.Start); pcall(api.Wash.Start); pcall(api.Grocery.Start)
                 else
-                    CONFIG.AssignFilter.AssignAll = false -- v128: master OFF also disables Assign-all-NPCs
+                    CONFIG.AssignFilter.AssignAll = false; CONFIG.AssignFilter.SelectedOnly = false -- v128/v130: master OFF disables assign modes
                     pcall(api.Assign.Stop); pcall(api.Serve.Stop); pcall(api.Softdrink.Stop); pcall(api.Ihaw.Stop); pcall(api.Wash.Stop) -- v111c: master OFF also disables Wash
                     task.delay(0.8, function() -- v111e: only if still off (spam-click back ON must not lose Wash)
                         if not (api.Assign.IsRunning and api.Assign.IsRunning()) and not (api.Serve.IsRunning and api.Serve.IsRunning()) and not (api.Softdrink.IsRunning and api.Softdrink.IsRunning()) and not (api.Ihaw.IsRunning and api.Ihaw.IsRunning()) then
@@ -15093,14 +15101,14 @@ local function buildUi()
             setOn = function(on)
                 log("Auto all (Manual mode) clicked -> " .. (on and "ON" or "OFF"))
                 if on then
-                    CONFIG.AssignFilter.AssignAll = true -- v129: master ON re-enables Assign-all-NPCs
+                    CONFIG.AssignFilter.AssignAll = true; CONFIG.AssignFilter.SelectedOnly = false -- v129/v130: master ON re-enables Assign-all (selected-only off)
                     CONFIG.ManualCook.Scoop = true
                     CONFIG.ManualCook.Bussing = true
                     pcall(api.ManualCook.Start); pcall(api.Serve.Start); pcall(api.Wash.Start); pcall(api.Grocery.Start); pcall(api.Ihaw.Start)
                 else
                     CONFIG.ManualCook.Scoop = false
                     CONFIG.ManualCook.Bussing = false
-                    CONFIG.AssignFilter.AssignAll = false -- v128: master OFF also disables Assign-all-NPCs
+                    CONFIG.AssignFilter.AssignAll = false; CONFIG.AssignFilter.SelectedOnly = false -- v128/v130: master OFF disables assign modes
                     pcall(api.ManualCook.Stop); pcall(api.Serve.Stop); pcall(api.Ihaw.Stop); pcall(api.Wash.Stop) -- v111c/d/f: master OFF disables Wash (+Serve/Ihaw, mirroring their toggles)
                     task.delay(0.8, function() -- v111e: only if still off (spam-click back ON must not lose Wash)
                         local mc = api.ManualCook.IsRunning and api.ManualCook.IsRunning()
@@ -15443,9 +15451,35 @@ local function buildUi()
             id = "npcassignall",
             title = "Assign all NPCs",
             isOn = function() return CONFIG.AssignFilter.AssignAll == true end,
-            setOn = function(on) CONFIG.AssignFilter.AssignAll = on and true or false end,
+            setOn = function(on)
+                CONFIG.AssignFilter.AssignAll = on and true or false
+                if on then
+                    CONFIG.AssignFilter.SelectedOnly = false -- v130: mutually exclusive
+                    pcall(api.Assign.Start) -- v132: engaging on also starts the assign loop
+                end
+            end,
             getText = function()
-                return CONFIG.AssignFilter.AssignAll == true and "all fronts assigned" or "only selected NPCs assigned, others rejected"
+                if CONFIG.AssignFilter.AssignAll == true then
+                    return "all fronts assigned"
+                elseif CONFIG.AssignFilter.SelectedOnly == true then
+                    return "only checked NPCs assigned, others rejected"
+                end
+                return "no NPCs assigned"
+            end,
+        })
+        addToggle({
+            id = "npcselectedonly",
+            title = "Assign selected only",
+            isOn = function() return CONFIG.AssignFilter.SelectedOnly == true end,
+            setOn = function(on)
+                CONFIG.AssignFilter.SelectedOnly = on and true or false
+                if on then
+                    CONFIG.AssignFilter.AssignAll = false -- v130: mutually exclusive
+                    pcall(api.Assign.Start) -- v132: engaging on also starts the assign loop
+                end
+            end,
+            getText = function()
+                return CONFIG.AssignFilter.SelectedOnly == true and "only checked NPCs assigned, others rejected" or "off"
             end,
         })
         local dropValues = templates -- v125: no "All" pseudo-entry (user request)
@@ -15482,19 +15516,13 @@ local function buildUi()
                     F.Templates[tn] = true
                 end
                 log("NPC filter select: n=" .. #selected) -- v117 debug trail
-                local function doClose() -- v122/v123: deferred double-close (WindUI's click handler may reopen after Callback)
-                    if type(dd.Close) == "function" then
-                        pcall(function() dd:Close() end)
-                    else
-                        pcall(function()
-                            local VIM = game:GetService("VirtualInputManager")
-                            VIM:SendKeyEvent(true, Enum.KeyCode.Escape, false, game)
-                            VIM:SendKeyEvent(false, Enum.KeyCode.Escape, false, game)
-                        end)
-                    end
+                if dd and type(dd.Close) == "function" then -- v132: close only (Escape fallback removed - it opened Roblox settings)
+                    pcall(function() dd:Close() end)
+                    task.delay(0.35, function() pcall(function() dd:Close() end) end)
                 end
-                task.delay(0.05, doClose)
-                task.delay(0.35, doClose)
+                if CONFIG.AssignFilter.SelectedOnly == true then
+                    pcall(api.Assign.Start) -- v132: engaging the filter also starts the assign loop
+                end
             end,
         })
         -- v126: (removed all-true re-prefill - checklist now defaults all-unchecked by user request)
@@ -15523,12 +15551,37 @@ local function buildUi()
             id = "npcassignall",
             title = "Assign all NPCs",
             isOn = function() return CONFIG.AssignFilter.AssignAll == true end,
-            setOn = function(on) CONFIG.AssignFilter.AssignAll = on and true or false end,
+            setOn = function(on)
+                CONFIG.AssignFilter.AssignAll = on and true or false
+                if on then
+                    CONFIG.AssignFilter.SelectedOnly = false -- v130: mutually exclusive
+                    pcall(api.Assign.Start) -- v132: engaging on also starts the assign loop
+                end
+            end,
             getText = function()
-                return CONFIG.AssignFilter.AssignAll == true and "all fronts assigned" or "only checked NPCs assigned, others rejected"
+                if CONFIG.AssignFilter.AssignAll == true then
+                    return "all fronts assigned"
+                elseif CONFIG.AssignFilter.SelectedOnly == true then
+                    return "only checked NPCs assigned, others rejected"
+                end
+                return "no NPCs assigned"
             end,
         })
-        -- v125: All toggle row removed (user request)
+        addToggle({
+            id = "npcselectedonly",
+            title = "Assign selected only",
+            isOn = function() return CONFIG.AssignFilter.SelectedOnly == true end,
+            setOn = function(on)
+                CONFIG.AssignFilter.SelectedOnly = on and true or false
+                if on then
+                    CONFIG.AssignFilter.AssignAll = false -- v130: mutually exclusive
+                    pcall(api.Assign.Start) -- v132: engaging on also starts the assign loop
+                end
+            end,
+            getText = function()
+                return CONFIG.AssignFilter.SelectedOnly == true and "only checked NPCs assigned, others rejected" or "off"
+            end,
+        })
         for _, tn in ipairs(templates) do
             local tname = tn
             addToggle({
@@ -15692,10 +15745,12 @@ local function buildUi()
                     isOn = function() return runningCount() > 0 end,
                     setOn = function(on)
                         if on then
+                            CONFIG.AssignFilter.AssignAll = true; CONFIG.AssignFilter.SelectedOnly = false -- v133: All features ON re-enables Assign-all-NPCs
                             for _, id in ipairs(FEATURE_ORDER) do
                                 if id ~= "reroll" and id ~= "santaonly" then pcall(FEATURES[id].setOn, true) end
                             end
                         else
+                            CONFIG.AssignFilter.AssignAll = false; CONFIG.AssignFilter.SelectedOnly = false -- v133: master OFF clears assign modes too
                             api.StopAll()
                         end
                     end,
@@ -17007,12 +17062,14 @@ local function buildUi()
         isOn = function() return runningCount() > 0 end,
         setOn = function(on)
             if on then
+                CONFIG.AssignFilter.AssignAll = true; CONFIG.AssignFilter.SelectedOnly = false -- v133: All features ON re-enables Assign-all-NPCs
                 for _, id in ipairs(FEATURE_ORDER) do
                     if id ~= "reroll" and id ~= "santaonly" then -- reroll spends Cash and Santa-only seats/rejects by hand: only ever switched on by hand
                         pcall(FEATURES[id].setOn, true)
                     end
                 end
             else
+                CONFIG.AssignFilter.AssignAll = false; CONFIG.AssignFilter.SelectedOnly = false -- v133: master OFF clears assign modes too
                 api.StopAll()
             end
         end,
@@ -17693,7 +17750,7 @@ task.spawn(function()
     if isStale() then
         return
     end
-    log("Entry verified: in game - starting features")
+    log("Entry verified: in game - starting features (AutoStart=" .. tostring(CONFIG.AutoStart) .. ")") -- v131 debug: gate value at run time
     -- anti-AFK always arms (even when AutoStart is off) once inside: it is the one feature that must never be idle
     if CONFIG.AntiAFK.Enabled ~= false then
         api.AntiAFK.Start()
