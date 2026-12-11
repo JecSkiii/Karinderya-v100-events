@@ -32,6 +32,7 @@
 -- v128 (user request): "Auto assign customers" row removed from the Simple Mode tab (FEATURES.assign kept for masters/Home; seating still driven by Auto-all masters + ManualCook). Toggling either mode Auto-all OFF now also sets AssignFilter.AssignAll=false.
 -- v129 (user request): pressing either mode Auto-all ON also re-enables Assign-all-NPCs (symmetric with v128 OFF disabling it).
 -- v130 (user report: goblin fight ineffective, never positions mid-group to hit 3-5 at once like manual play): lock-step follow now drives movement from planSpot (per-goblin + 6-stud local-centroid centers x 8 facings for the swing box; radius-45 coverage for CandyCane V2 orbit) instead of v103 stand-behind-one-goblin scoring. Character lock-steps to the best-coverage spot facing the cluster.
+-- v127 (user request): Layout "Starter mode" button REMOVED from both UIs; replaced by a furniture chooser - Table/Chair dropdowns labelled "Name ★stars ×stock" (from FurnitureConfig + FurnitureInventory) plus Apply (api.Layout.ApplyChosen: backup snapshot, then swap every table/chair to the picks, stock permitting).
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -13435,7 +13436,7 @@ api.Layout = (function()
         return run("restore", function(dining)
             local snap = loadJson("snapshot_restore.json")
             if not (snap and snap.tables) then
-                return false, "no saved layout yet (run Starter mode first)"
+                return false, "no saved layout yet (run Apply chosen / Best first)"
             end
             local wanted, mixed = {}, 0
             for name, rec in pairs(snap.tables) do
@@ -13463,6 +13464,73 @@ api.Layout = (function()
             saveJson("restore_verify.json", {checkedAt = os.time(), mismatched = bad, mixedChairTables = mixed})
             return ok and #bad == 0, message .. "; verified against snapshot: " .. #bad .. " mismatched tables" .. (mixed > 0 and (", " .. mixed .. " tables had mixed chairs") or "")
         end)
+    end
+
+    -- Chosen (v127): user picks one table + one chair design; every table/chair swaps to the picks (stock permitting)
+    function module.ApplyChosen(tableName, chairName)
+        return run("chosen", function(dining)
+            local tables = tableList(dining)
+            local function poolCount(cat, name)
+                local n = stock(cat, name)
+                local folderName = cat == "Tables" and "CurrentTable" or "CurrentChair"
+                for _, tbl in ipairs(tables) do
+                    for _, placed in ipairs(itemsIn(tbl, folderName)) do
+                        if placed == name then n += 1 end
+                    end
+                end
+                return n
+            end
+            local wantT, wantC = nil, nil
+            if tableName and tableName ~= "" then
+                if poolCount("Tables", tableName) < #tables then
+                    return false, string.format("not enough %s in stock+placed for %d tables (have %d)", tableName, #tables, poolCount("Tables", tableName))
+                end
+                wantT = tableName
+            end
+            if chairName and chairName ~= "" then
+                if poolCount("Chairs", chairName) < #tables then
+                    return false, string.format("not enough %s in stock+placed for %d tables (have %d)", chairName, #tables, poolCount("Chairs", chairName))
+                end
+                wantC = chairName
+            end
+            if not wantT and not wantC then
+                return false, "choose at least a table or a chair"
+            end
+            local wanted = {}
+            for _, tbl in ipairs(tables) do
+                wanted[tbl.Name] = {Tables = wantT, Chairs = wantC}
+            end
+            local jobs = 0
+            for _, tbl in ipairs(tables) do
+                if wanted[tbl.Name] then jobs += #pendingJobs(tbl, wanted[tbl.Name]) end
+            end
+            if jobs == 0 then
+                return true, "already using the chosen furniture; " .. totals(dining)
+            end
+            local snap = snapshot(dining)
+            saveJson("snapshot_" .. snap.takenAt .. ".json", snap)
+            saveJson("snapshot_restore.json", snap)
+            fileLog("backup saved (" .. jobs .. " differences to change); before: " .. totals(dining))
+            return summary(apply(dining, wanted), nil, dining)
+        end)
+    end
+
+    -- Catalog (v127): [{name, stars, stock}] for UI dropdowns; stock = inventory count only
+    function module.Catalog(cat)
+        local list = {}
+        local defs = FurnitureConfig.Dining and FurnitureConfig.Dining[cat]
+        if type(defs) == "table" then
+            for name, cfg in pairs(defs) do
+                if type(cfg) == "table" then
+                    list[#list + 1] = {name = tostring(name), stars = tonumber(cfg.Stars) or 0, stock = stock(cat, tostring(name))}
+                end
+            end
+        end
+        table.sort(list, function(a, b)
+            if a.stars ~= b.stars then return a.stars > b.stars end
+            return a.name < b.name
+        end)
+        return list
     end
 
     function module.Stop() cancel = true end
@@ -15750,7 +15818,38 @@ local function buildUi()
                         end)
                     end})
                 end
-                layoutBtn("Starter mode (lowest stats, saves a backup)", "Rebuilds the plot with the cheapest furniture", api.Layout.Starter)
+                local chosenTable, chosenChair = "", ""
+                local function layoutDropdown(title, cat, setChosen)
+                    local entries = api.Layout.Catalog(cat)
+                    local values, byDisplay = {}, {}
+                    for _, e in ipairs(entries) do
+                        local label = string.format("%s ★%d ×%d", e.name, e.stars, e.stock)
+                        values[#values + 1] = label
+                        byDisplay[label] = e.name
+                    end
+                    if #values == 0 then
+                        values = {"(none in stock)"}
+                    end
+                    setChosen(byDisplay[values[1]] or "")
+                    sec:Dropdown({
+                        Title = title,
+                        Desc = "★ = stars, ×N = in stock (backup saved before applying)",
+                        Values = values,
+                        Value = values[1],
+                        Callback = function(sel)
+                            setChosen(byDisplay[sel] or "")
+                        end,
+                    })
+                end
+                layoutDropdown("Table", "Tables", function(n) chosenTable = n end)
+                layoutDropdown("Chair", "Chairs", function(n) chosenChair = n end)
+                sec:Button({Title = "Apply chosen tables/chairs", Desc = "Swaps every table/chair to the picks above", Callback = function()
+                    if api.Layout.IsBusy() then notify("Layout", "A layout run is already active") return end
+                    task.spawn(function()
+                        local okL, msg = api.Layout.ApplyChosen(chosenTable, chosenChair)
+                        if uiAlive then notify("Layout", (okL and "Done: " or "Failed: ") .. tostring(msg)) end
+                    end)
+                end})
                 layoutBtn("Restore saved layout", "Restores the last saved layout snapshot", api.Layout.Restore)
                 layoutBtn("Equip best furniture (max luck and tips)", "Highest luck/tip setup it can build", api.Layout.Best)
             end
@@ -17321,7 +17420,45 @@ local function buildUi()
                 end)
             end)
         end
-        layoutButton("Starter mode (lowest stats, saves a backup)", api.Layout.Starter)
+        local chosenTableC, chosenChairC = "", ""
+        local function layoutDropdownC(title, cat, getChosen, setChosen) -- v127: furniture chooser (custom parity): Name ★stars ×stock
+            local byDisplay = {}
+            makeDropdown(layoutPage, title, function()
+                local entries = api.Layout.Catalog(cat)
+                local values = {}
+                byDisplay = {}
+                for _, e in ipairs(entries) do
+                    local label = string.format("%s ★%d ×%d", e.name, e.stars, e.stock)
+                    values[#values + 1] = label
+                    byDisplay[label] = e.name
+                end
+                if #values == 0 then
+                    values = {"(none in stock)"}
+                end
+                if getChosen() == "" and values[1] then
+                    setChosen(byDisplay[values[1]] or "")
+                end
+                return values
+            end, function()
+                local name = getChosen()
+                if name == "" then
+                    return ""
+                end
+                for label, n in pairs(byDisplay) do
+                    if n == name then
+                        return label
+                    end
+                end
+                return name
+            end, function(value)
+                setChosen(byDisplay[tostring(value)] or "")
+            end, "none in stock")
+        end
+        layoutDropdownC("Table", "Tables", function() return chosenTableC end, function(n) chosenTableC = n end)
+        layoutDropdownC("Chair", "Chairs", function() return chosenChairC end, function(n) chosenChairC = n end)
+        layoutButton("Apply chosen tables/chairs", function()
+            return api.Layout.ApplyChosen(chosenTableC, chosenChairC)
+        end)
         layoutButton("Restore saved layout", api.Layout.Restore)
         layoutButton("Equip best furniture (max luck and tips)", api.Layout.Best)
     end
