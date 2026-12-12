@@ -45,6 +45,7 @@
 -- v138 (cleanup/perf pass, user report: script is laggy on execute): behavior unchanged. Deleted provably dead code: canSwingWeapon/canThrowWeapon, RW.previewHeld, ManualCook walkToPoint, waiterCountFor, learnedReach, SyncGuard write-only gap diagnostics (tp.at kept - nav.SettleLeft uses it), 11 unread CONFIG fields (Calm.AngpaoMaxWait/AngpaoQuiet, Xmas.ClusterFollow/PostOffset/ReplanGap/JumpGap/JumpGain/StandLift/FollowStandBehind/FollowRetargetGap/MaxAnchors) and WakeBot.ScanInterval. Perf: eventLock.State() goblin scan cached 0.15s (was per-frame via Carol guard + per movement-waiter slice); getCharacterParts() cached on stats (was fresh FindFirstChild chains on every poll); SyncGuard Heartbeat caches the HumanoidRootPart ref; WakeBot periodic full-Workspace:GetDescendants rescan removed (Start scan + DescendantAdded + nearestSleeper prune maintain the registry); Xmas fighting status string throttled to 4/s (was formatted every 0.03s tick); WaitForChild timeouts on the whole load chain (609/744-767 + Ihaw/ManualCook/Garbage/Layout/Shop blocks) so a missing instance errors instead of hanging the load forever. Public API (env.KarinderyaWorkers) unchanged, incl. test hooks.
 -- v139 (vuln hunt - more-angpao exploits): far-collect DISPROVEN and collector restored. Two tests credited from 212/300 studs, but console chronology showed both ran inside this collector's own teleport-sweep window (seq53-59, collected=25) - it grabbed those targets legitimately. Clean isolated retests (collector stopped, stationary, plot and off-plot, resends at +1/+6/+16/+36s after a jump) refuse every far send: the server's 12-stud check is real. Forged id 999999 = clean no-op. LESSON: stop this script's own loops before attributing any remote's effect (see the correction above angpaoLoop). Duplicate-burst race retested cleanly at a 9-stud hover (collector stopped, cane unequipped): 8 same-tick sends credited exactly once (+40) - closed, same synchronous-consume pattern as ClaimQuest. Untested angpao avenues left: SantaGift prompt burst, rain-drop distance/burst (both event-dependent), goblin Hit forgery.
 -- v140 (user report: angpao-rain collection too slow, drops despawn before pickup): GiftRainConfig lands 60 gifts/shot map-wide (flight 3.5-5s, value 20-50 each) while the classic pickup path serialized teleport -> blind settle (0.08-0.3s) -> send -> confirm poll per drop (~2-3 drops/s), so bursts outran the collector and despawned mid-queue. Rain collector (CONFIG.AdminAbuse.Rain.FastSweep) now pipelined-sweeps: teleport -> fire target+cluster immediately -> hop on after a ping-paced pause (settleTime(C) reused as hop pacing, no confirm wait); oldest-landed first (despawn urgency, replaces nearestLanded) with a 0.25s refire window per gift so sweep passes re-fire whatever sync refusals left behind. Gift Rain (sleigh, 3 gifts/throw) keeps the classic settle+confirm path. NOT live-verified (no rain active at ship time) - check stats.adminRain paid/skipped on the next rain.
+-- v141 (user report: rain collection way too fast, cant collect): v140 FastSweep fired the instant after teleporting, before the server copy synced to the new position, so every send refused on distance; it hopped away before any synced retry, ignored sync-guard rejection backoff, and counted every FireServer as collected. Fix: settle BEFORE firing (settleTime incl. ping+Extra), refire window = settle+0.35 (was 0.25), post-fire 0.15s rejection check with Backoff+Extra wait, honest collected counting via Removed records. Pipelining kept (no per-drop confirm poll) - hop cost ~settle+0.15s.
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -489,7 +490,7 @@ local CONFIG = {
             IdlePoll = 0.1,           -- session 35: poll interval while nothing has landed (was 0.25)
             ResyncSeconds = 4,        -- GetGifts resync interval while the rain runs or gifts are known
             SkipSeconds = 15,         -- ignore a stuck ang pao for this long
-            FastSweep = true,         -- v140: pipelined sweep (teleport -> fire -> hop on, no settle/confirm wait per drop); 60 gifts/shot outruns the classic settle+confirm path
+            FastSweep = true,         -- v140/v141: pipelined sweep (teleport -> settle -> fire cluster -> rejection check -> hop); v141 settles BEFORE firing (v140 instant-fire always refused on stale server position)
             ReturnToOrigin = true,    -- put the character back where it was when the turn began
         },
         -- Gift Rain (admin command giftrain, the Santa sleigh): SantaSleighRemotes, local parts in Workspace.SantaSleighLocal
@@ -11278,6 +11279,12 @@ api.AdminAbuse = (function()
             end))
         end
 
+        -- v141: a fired gift needs settle+margin before it may be re-fired (consumed gifts leave
+        -- via Removed; refused sends re-enter on the next sweep pass from a synced position)
+        local function refireWindow()
+            return settleTime(C) + 0.35
+        end
+
         -- the landed gift that despawns soonest (oldest LandAt, ties broken by distance), not
         -- parked and not fired at within the sweep's refire window. Rain drops land 60 at a time
         -- and despawn on a timer, so urgency order beats nearest-first chasing.
@@ -11287,7 +11294,7 @@ api.AdminAbuse = (function()
             local best, bestLand, bestDist
             for _, gift in pairs(gifts) do
                 if gift.LandAt <= serverNow and gift.skipUntil <= clock
-                    and (not gift.firedAt or clock - gift.firedAt > 0.25) then
+                    and (not gift.firedAt or clock - gift.firedAt > refireWindow()) then
                     local dist = (gift.Pos - fromPos).Magnitude
                     if not best or gift.LandAt < bestLand or (gift.LandAt == bestLand and dist < bestDist) then
                         best, bestLand, bestDist = gift, gift.LandAt, dist
@@ -11385,38 +11392,48 @@ api.AdminAbuse = (function()
                     return collected, failed  -- respawned: nothing to restore
                 end
                 if C.FastSweep then
-                    -- v140 rain sweep: teleport -> fire target+cluster -> hop on (ping-paced), NO
-                    -- settle/confirm wait per drop. The classic path (blind settle + confirm poll
-                    -- per drop) caps at ~2-3 drops/s while a shot lands 60 at once, so drops
-                    -- despawned mid-queue. Sweep passes repeat over whatever the server did not
-                    -- consume (early sends can refuse while the position is still syncing);
-                    -- firedAt marks each attempt so a hop never re-fires the same gift.
+                    -- v140 rain sweep, v141 fixed: teleport -> settle (server copy syncs) -> fire
+                    -- target+cluster -> short rejection check -> hop on. v140 fired instantly from
+                    -- the stale position (every send refused on distance, counted as collected) and
+                    -- hopped away before any synced retry could land. Sweep passes repeat over
+                    -- whatever the server did not consume; firedAt+refireWindow marks each attempt
+                    -- so a hop never re-fires the same gift inside the window.
                     local target = oldestLanded(root.Position)
                     if not target then
                         break
                     end
                     local okSweep, errSweep = pcall(function()
                         placeKeepingRotation(root, stats.calm.Land(target.Pos + C.StandOffset, root.Parent, target.Pos, 8))
+                        task.wait(settleTime(C))   -- v141: position must sync to the server copy BEFORE firing (v140 fired instantly from the stale position -> distance check refused every send, then hopped away before any synced retry)
                         local standPos = root.Position
                         local serverNow = Workspace:GetServerTimeNow()
                         local clock = os.clock()
-                        local fired = 0
+                        local refireAfter = refireWindow()
+                        local firedIds = {}
                         for id, gift in pairs(gifts) do
                             if gift.LandAt <= serverNow and gift.skipUntil <= clock
-                                and (not gift.firedAt or clock - gift.firedAt > 0.25)
+                                and (not gift.firedAt or clock - gift.firedAt > refireAfter)
                                 and (gift.Pos - standPos).Magnitude <= clusterRadius then
                                 remotes.collect:FireServer(id)
                                 gift.firedAt = clock
-                                fired += 1
+                                firedIds[#firedIds + 1] = id
                             end
                         end
-                        if fired == 0 then
+                        if #firedIds == 0 then
                             remotes.collect:FireServer(target.Id)
                             target.firedAt = clock
-                            fired += 1
+                            firedIds[1] = target.Id
                         end
-                        collected += fired
-                        task.wait(settleTime(C))   -- hop pacing: let the server copy catch up before the next landing
+                        -- v141: sync-guard rejection backoff (the classic pickup path had this; FastSweep ignored it, so refusals never raised the settle pause)
+                        local guard, SG = stats.syncGuard, CONFIG.SyncGuard
+                        task.wait(0.15)
+                        if guard.RejectedSince(clock) then
+                            task.wait(SG.Backoff + guard.Extra())
+                        end
+                        -- v141: honest counting - a send only counts when the server actually consumed it (Removed drops the record); v140 counted every FireServer as collected
+                        for _, id in ipairs(firedIds) do
+                            if not gifts[id] then collected += 1 end
+                        end
                     end)
                     if not okSweep then
                         warn("[KarinderyaWorkers] " .. spec.label .. " sweep error: " .. tostring(errSweep))
