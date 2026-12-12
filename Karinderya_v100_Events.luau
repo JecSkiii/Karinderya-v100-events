@@ -47,6 +47,8 @@
 -- v140 (user report: angpao-rain collection too slow, drops despawn before pickup): GiftRainConfig lands 60 gifts/shot map-wide (flight 3.5-5s, value 20-50 each) while the classic pickup path serialized teleport -> blind settle (0.08-0.3s) -> send -> confirm poll per drop (~2-3 drops/s), so bursts outran the collector and despawned mid-queue. Rain collector (CONFIG.AdminAbuse.Rain.FastSweep) now pipelined-sweeps: teleport -> fire target+cluster immediately -> hop on after a ping-paced pause (settleTime(C) reused as hop pacing, no confirm wait); oldest-landed first (despawn urgency, replaces nearestLanded) with a 0.25s refire window per gift so sweep passes re-fire whatever sync refusals left behind. Gift Rain (sleigh, 3 gifts/throw) keeps the classic settle+confirm path. NOT live-verified (no rain active at ship time) - check stats.adminRain paid/skipped on the next rain.
 -- v141 (user report: rain collection way too fast, cant collect): v140 FastSweep fired the instant after teleporting, before the server copy synced to the new position, so every send refused on distance; it hopped away before any synced retry, ignored sync-guard rejection backoff, and counted every FireServer as collected. Fix: settle BEFORE firing (settleTime incl. ping+Extra), refire window = settle+0.35 (was 0.25), post-fire 0.15s rejection check with Backoff+Extra wait, honest collected counting via Removed records. Pipelining kept (no per-drop confirm poll) - hop cost ~settle+0.15s.
 -- v142 (user report: still teleports to random positions, collects little): refused gifts stayed 'oldest' forever in FastSweep (no parking, unlike classic pickup), so the sweep thrashed between a few refused gifts map-wide and never reached newer drops. Fix: in-place retry of the target after rejection backoff (fully synced spot), and park gifts unconsumed after 3 fires for 2.5s (tries counter per record) so the sweep moves on; parked gifts re-enter after the pause. LandAt gating verified correct (server-time domain, GiftRainController LandAt-ServerTimeNow).
+-- v143 (user request: version number below the Tools tab pill in the sidebar, plain text): "v143" TextLabel (LayoutOrder 10000) appended to the WindUI sidebar scrolling frame under the Tools pill, added deferred after build. (Desc-only Paragraph in tab content rendered Visible=false and ScrollingFrame LayoutOrder is ignored by WindUI manual layout - final form is a bottom-anchored TextLabel on the sidebar Main frame under the pill, verified by screenshot.)
+-- v144 (user report: on mobile the joystick sometimes disappears, unable to move, touch buttons like inspect vanish): Anti-AFK VirtualUser CaptureController+ClickButton2 hijacks the touch/controller layer on touch-primary devices. Nudge now skips VirtualUser entirely when TouchEnabled and no keyboard (VIM LeftShift tap only); desktop unchanged.
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -4586,13 +4588,23 @@ function api.AntiAFK.Nudge(tag)
     -- two independent reset paths: a VirtualUser click (the classic anti-idle) and a real
     -- VirtualInputManager key tap. Either one alone is enough; doing both covers executors
     -- where one of the two is blocked or silently ignored.
-    local clicked = pcall(function()
-        local vu = game:GetService("VirtualUser")
-        vu:CaptureController()
-        vu:ClickButton2(Vector2.new())
-    end)
+    -- v144 MOBILE FIX (user report: on mobile the joystick sometimes disappears, movement dies,
+    -- touch buttons like inspect vanish): CaptureController + synthetic right-click hijacks the
+    -- controller/touch layer - Roblox swaps touch controls off while a controller is captured.
+    -- On touch-primary devices (TouchEnabled and no keyboard) skip VirtualUser entirely and use
+    -- only the harmless VIM LeftShift tap; desktop path unchanged.
+    local uis = game:GetService("UserInputService")
+    local touchOnly = uis.TouchEnabled and not uis.KeyboardEnabled
+    local clicked = false
+    if not touchOnly then
+        clicked = pcall(function()
+            local vu = game:GetService("VirtualUser")
+            vu:CaptureController()
+            vu:ClickButton2(Vector2.new())
+        end)
+    end
     local tapped = false
-    if clicked or CONFIG.AntiAFK.FallbackInput ~= false then
+    if touchOnly or clicked or CONFIG.AntiAFK.FallbackInput ~= false then
         tapped = pcall(function()
             local vim = game:GetService("VirtualInputManager")
             vim:SendKeyEvent(true, Enum.KeyCode.LeftShift, false, game)
@@ -16270,6 +16282,46 @@ local function buildUi()
             -- Tools: actions, anti-AFK, movement sync, window size, tuning
             do
                 local tools = getTab("Tools")
+                task.spawn(function()   -- v143: plain version text in the sidebar directly below the Tools tab pill (retry long: sidebar buttons materialize only once the window first opens)
+                    for _try = 1, 240 do
+                        local placed = false
+                        local roots3 = {}
+                        local okH3, hui3 = pcall(function() return gethui() end)
+                        if okH3 and hui3 then roots3[#roots3 + 1] = hui3 end
+                        roots3[#roots3 + 1] = game:GetService("CoreGui")
+                        for _, root3 in ipairs(roots3) do
+                            local wg3 = root3:FindFirstChild("WindUI", true)
+                            if wg3 then
+                                for _, c3 in ipairs(wg3:GetDescendants()) do
+                                    if c3:IsA("TextLabel") and c3.Text == "Tools" then
+                                        local anc3 = c3.Parent
+                                        while anc3 and not anc3:IsA("ScrollingFrame") do anc3 = anc3.Parent end
+                                        local sideParent3 = anc3 and anc3.Parent   -- sidebar Main frame (WindUI manual layout ignores LayoutOrder inside the tab ScrollingFrame; bottom-anchored label sits under the Tools pill)
+                                        if sideParent3 and not sideParent3:FindFirstChild("KarinderyaVersionLabel", true) then
+                                            local lbl3 = Instance.new("TextLabel")
+                                            lbl3.Name = "KarinderyaVersionLabel"
+                                            lbl3.AnchorPoint = Vector2.new(0, 1)
+                                            lbl3.Position = UDim2.new(0, 10, 1, -8)
+                                            lbl3.Size = UDim2.new(0, 200, 0, 18)
+                                            lbl3.BackgroundTransparency = 1
+                                            lbl3.Font = Enum.Font.Gotham
+                                            lbl3.TextSize = 11
+                                            lbl3.TextColor3 = Color3.fromRGB(150, 150, 150)
+                                            lbl3.TextXAlignment = Enum.TextXAlignment.Left
+                                            lbl3.Text = "v143"
+                                            lbl3.Parent = sideParent3
+                                        end
+                                        placed = true
+                                        break
+                                    end
+                                end
+                                if placed then break end
+                            end
+                        end
+                        if placed then break end
+                        task.wait(0.5)
+                    end
+                end)
                 local actSec = tools:Section({Title = "Actions", Opened = true})
                 actSec:Button({Title = "Stop all features", Callback = function()
                     api.StopAll()
