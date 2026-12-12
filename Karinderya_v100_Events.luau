@@ -46,6 +46,7 @@
 -- v139 (vuln hunt - more-angpao exploits): far-collect DISPROVEN and collector restored. Two tests credited from 212/300 studs, but console chronology showed both ran inside this collector's own teleport-sweep window (seq53-59, collected=25) - it grabbed those targets legitimately. Clean isolated retests (collector stopped, stationary, plot and off-plot, resends at +1/+6/+16/+36s after a jump) refuse every far send: the server's 12-stud check is real. Forged id 999999 = clean no-op. LESSON: stop this script's own loops before attributing any remote's effect (see the correction above angpaoLoop). Duplicate-burst race retested cleanly at a 9-stud hover (collector stopped, cane unequipped): 8 same-tick sends credited exactly once (+40) - closed, same synchronous-consume pattern as ClaimQuest. Untested angpao avenues left: SantaGift prompt burst, rain-drop distance/burst (both event-dependent), goblin Hit forgery.
 -- v140 (user report: angpao-rain collection too slow, drops despawn before pickup): GiftRainConfig lands 60 gifts/shot map-wide (flight 3.5-5s, value 20-50 each) while the classic pickup path serialized teleport -> blind settle (0.08-0.3s) -> send -> confirm poll per drop (~2-3 drops/s), so bursts outran the collector and despawned mid-queue. Rain collector (CONFIG.AdminAbuse.Rain.FastSweep) now pipelined-sweeps: teleport -> fire target+cluster immediately -> hop on after a ping-paced pause (settleTime(C) reused as hop pacing, no confirm wait); oldest-landed first (despawn urgency, replaces nearestLanded) with a 0.25s refire window per gift so sweep passes re-fire whatever sync refusals left behind. Gift Rain (sleigh, 3 gifts/throw) keeps the classic settle+confirm path. NOT live-verified (no rain active at ship time) - check stats.adminRain paid/skipped on the next rain.
 -- v141 (user report: rain collection way too fast, cant collect): v140 FastSweep fired the instant after teleporting, before the server copy synced to the new position, so every send refused on distance; it hopped away before any synced retry, ignored sync-guard rejection backoff, and counted every FireServer as collected. Fix: settle BEFORE firing (settleTime incl. ping+Extra), refire window = settle+0.35 (was 0.25), post-fire 0.15s rejection check with Backoff+Extra wait, honest collected counting via Removed records. Pipelining kept (no per-drop confirm poll) - hop cost ~settle+0.15s.
+-- v142 (user report: still teleports to random positions, collects little): refused gifts stayed 'oldest' forever in FastSweep (no parking, unlike classic pickup), so the sweep thrashed between a few refused gifts map-wide and never reached newer drops. Fix: in-place retry of the target after rejection backoff (fully synced spot), and park gifts unconsumed after 3 fires for 2.5s (tries counter per record) so the sweep moves on; parked gifts re-enter after the pause. LandAt gating verified correct (server-time domain, GiftRainController LandAt-ServerTimeNow).
 -- Verified from the game's own scripts:
 --   RollWorker:InvokeServer("Roll")      -> ok, message, nextCost     ("GetCost" -> ok, message, cost)
 --   GetWaitingWorkers:InvokeServer()     -> plot, candidates[], hiredRoles{}, version
@@ -11425,14 +11426,30 @@ api.AdminAbuse = (function()
                             firedIds[1] = target.Id
                         end
                         -- v141: sync-guard rejection backoff (the classic pickup path had this; FastSweep ignored it, so refusals never raised the settle pause)
+                        -- v142: on rejection, retry the target IN PLACE after backoff (position is fully synced by then) instead of hopping on and re-crossing the map later
                         local guard, SG = stats.syncGuard, CONFIG.SyncGuard
                         task.wait(0.15)
                         if guard.RejectedSince(clock) then
                             task.wait(SG.Backoff + guard.Extra())
+                            if gifts[target.Id] then
+                                remotes.collect:FireServer(target.Id)
+                                target.firedAt = os.clock()
+                                task.wait(0.2)
+                            end
                         end
                         -- v141: honest counting - a send only counts when the server actually consumed it (Removed drops the record); v140 counted every FireServer as collected
+                        -- v142: park gifts that stay unconsumed after 3 fires (brief 2.5s) so the sweep moves on instead of thrashing between the few oldest refused gifts map-wide
                         for _, id in ipairs(firedIds) do
-                            if not gifts[id] then collected += 1 end
+                            local g2 = gifts[id]
+                            if not g2 then
+                                collected += 1
+                            else
+                                g2.tries = (g2.tries or 0) + 1
+                                if g2.tries >= 3 then
+                                    g2.tries = 0
+                                    g2.skipUntil = os.clock() + 2.5
+                                end
+                            end
                         end
                     end)
                     if not okSweep then
