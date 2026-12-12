@@ -1,5 +1,5 @@
 --[[
-    Finish The Word! [ SUMMER ]  -  human-like auto typer  v13.70 (v13.70: LocSet marks every es-index word during scan (not only newly merged) - yerba/yeso-class Spanish words already Valid via EN lists now get the .90 locale floor instead of the .70 EN cap; v13.69: locale-affinity pValid calibration (YE autopsy: EN words capped at .85 still outranked the .77 Spanish pool, picker kept choosing yesterday-class EN words the ES validator rejects) - under es/pt non-LocSet words now cap at 0.70 (was 0.85) and LocSet words floor at 0.90 (validator-native), Good-proven still .995 above both; trusted-pool Rank clause + deadGuess tier also locale-gated (LocSet = trusted/tier-1 under es/pt); v13.68: sesquicentenary autopsy fixes (turn 7 se prompt: all safe se words Bad-blocked under es, gate keep-set empty -> unfiltered trap pool picked 15-letter EN sesquicentenary (ary ending, p=.78) -> ES validator rejected) - (a) trusted pool: EN Enable trust disabled under es/pt, LocSet words are trusted there; (b) gate keep-empty now falls back to the validity band (bestP-0.05) instead of the fully unfiltered scored list; v13.67: ES-validator trust cap + typing floors (user strikes autopsy: icon/underdo/yggdrasill - EN Enable words trusted at .99 under the es validator and rejected; long-word hurry bursts felt inhuman) - pValid caps non-LocSet words at 0.85 under es/pt (Good-proven already returned above, Spanish pools uncapped), Spanish user-list words now LocSet-marked; KeyDelayMin 0.075->0.095, hurry floor unified at max(KeyDelayMin, KeyDelayMean*0.85), short-word hurry factor 0.78->0.9; v13.66: cross-locale Good poisoning fix (strikes autopsy in es match: icon/zezayerez/zezayerez - opponent-accepted words from another validator entered Good via unconditional es markGood, then got replayed and rejected; EN Enable trust also leaked into es picks) - (a) markGood + bestProvenWord filters now gate es/pt trust to Dict.LocSet (built by es index + hole-fill merges) + Name, EN Enable/Rank trust disabled under es/pt; (b) new es/pt Good purge mirroring the en one (keeps LocSet/Name only, persists via saveGood); (c) completer merge no longer assigns Dict.Name (scan fragments drop to obscure tier); (d) BUGFIX Dict.Sorted rebind before Ready (Roman/hole-fill merges rebound local sorted, leaving Dict.Sorted stale - pickWord/deadGuess/killerWord were blind to Roman numerals and hole-fill words); v13.65: full Spanish index merge, es-gated (user decision: better to have it) - probe_es_index.json 636k accent-normalized len3-18 merged as Name-tier behind proven es answers (closes hablar/hablaba/hablaron-class conjugation gaps that hole-fill-only coverage left; gate/band contain dilution, cost is es-only load time); v13.64: winning-position aggression (user: more aggressive to win easily) - (a) gate relaxes 0.95->0.88 only when ahead on hearts AND foe has failed (never when fragile/low hp); (b) killerWord bar 0.25->0.12 while Alien is ready (extension makes near-exhaustion lethal); (c) fed-mirroring arms after 2 feeds at 0.80 (was 3 at 0.70); (d) ia floor 0.60->0.80 (EN continuations 13 ENABLE, ES index 4 - scarce in both); v13.63: Spanish trap floors mined from probe_es_index.json 636k (continuations: ndo 0, nte 0, ia 4, ida 6, dad 26, ez 45, ion 62, ais 67, ura 80; enders: ndo 10809 via -ando gerunds, ais 41312, ia 16331) - Manual ndo=0.90 nte=0.85 ida=0.80 ion/ais/dad=0.70 ura=0.65, ez raised 0.25->0.50; probeBonus += ll/ndo/ion/ida/ais/nte/dad. Floors apply in all locales (inert under en where enders are rare) and activate fully once the account locale is es (script reload re-detects LocaleId, es pools + hole-fill load); v13.62: Word Completer dictionary merged (user request: add ALL its words) - exe packs dictionary compressed (strings extraction yields only UI text; zlib/deflate scan finds nothing); extracted live from the running process memory as UTF-16LE (182,146 distinct candidates incl. noise, probes dhoti/akimboer/zymurgy/xciii/screak all present), saved AutoTypeWords/completer_mem16.txt; load-time filter len>=3+vowel+no triple-repeat+not Valid/Bad, batch linear merge in place, Name-tier no-Raw; v13.61: ak gap pool += akmola (place, former Astana name) + akimboer (completer comparative inflection) from user's word completer output - checked live: akineses/akaryotes already merged (v13.41), akmola/akimboer were missing; akimboes/akimboed-class dubious inflections deliberately not added; v13.60: ak gap-fill from all local wordlists (user word-completer test): 177 unique ak words across enable/sowpods/dwyl/alpha/popular/count lists, 40 missing from Valid - 24 recognizable names/places merged Name-tier no-Raw (akhenaten/akhetaton/akhmatova/akutagawa/akutan/aksum/akure/akyab...), Bad four auto-skipped, German compounds/Indonesian akademi/obscurities skipped; v13.59: HeartDragon shield play (user now runs HeartDragon: play perfectly with it equipped) - shield state tracked behaviorally for BOTH pets (pop = fail at/past learned heart threshold with no heart drop in 1.2s; heart drop proves shield was down; recharge assumed after CONFIG.ShieldDragon.RechargeRounds=8, unmeasured - pet config not located in client modules): mine (LilyApi.HeartDragonCheck mirrors AlienCheck; pop detected in updateStrikes handler vs Me.hp, threshold learned in lilyOnDamage) -> garbage abstention bypassed while shield up (free lottery guesses: wrong costs a strike, shield eats the heart); theirs (VictimHeartDragonCheck per-foe hdragon/shieldUp/shieldDownRound, pop detected in foeTurn on incomplete foe turns, down proven in foeDamage) -> spamBonus bursts killer endings to >=0.85 during the BurstWindow=6 rounds after a pop; v13.58: loop-break guard (markie ak-in-ak loop: he answers ak prompts with ak-ending words so ak returns to us with the shared proven pool burned; State.currentPrompt now tracked per attempt (dryPick saves/sets/restores it) and Dict.spamBonus discounts endings equal to the current prompt x0.25 when remainingFor(prompt)<=2, rare branch -3 - breaking scarce-prompt loops instead of feeding them); v13.57: learn-from-the-opponent (Pentalogarithm autopsy: he won by perfect attrition - 0 fails in 89 turns, slow-but-safe medians, HeartDragon shield never needed - plus late-match scarce-pool spam ak/ll once shared pools burned) - (a) repertoire tracking: foeTurn records every prompt ending each feeder hands us (Foe.p[uid].fed), and Dict.spamBonus auto-floors endings fed >=3 times to 0.70 vs that victim (ak/ll mirroring without manual floors), dead term now uses effective rate; (b) impossibleScore partial credit for remaining 1 (x0.5) / 2 (x0.25) pools; v13.56: deadGuess AK tier fix (markie match autopsy: all 7 proven ak answers burned, dead-guess picked MW obscurities akle then aksa - both server-rejected, heart lost - because the v13.41/v13.42 ak merge blocks set Dict.Raw, tiering them 2 in deadGuessContinuation where shortest wins over akita-class names; fix removes Raw from both ak merge blocks so they fall to tier 3 (pValid tiebreak, scan-first = akami/akita-class names), live-applied first via Raw promote akita/akkad/akara/akkadian + demote aksa/akus/akua mid-match); v13.55: ak mirror floor raised (ak 0.25->0.60, user directive 'always counter ak' - opponent fed ak prompts twice in one match, both answered with proven words akron/akvavit; kayak-class spam 1.41->~3.2 mirrors ak back via gated/proven words only, defense pool unchanged: 5 proven remaining + 212-word MW/SOWPODS depth, deadGuess=akee tier1); v13.54: ll trap floor (opponent Pentalogarithm fed ll prompts twice in one match, both answered: VCount[ll]=5 proven pool llama/llamas/llano/llanos/lloyd burns fast under ll spam) - Manual ll=0.85 mirrors ll-enders (call/fall/tell spam ~4.7-5.0) back at the feeder, live-applied mid-match first then made permanent; v13.53: user-supplied 48-endings audit + always-aggressive probing - added Manual floors bs/nk/nz/rp/ie/ue/wt/nh/hl/dm/fc=0.85 and mb/hm/yp/wp=0.80 (zero/low ENABLE continuations with gate-safe enders: chunk/skunk, blurbs/grubs, blue/clue, slurp/sharp/warp, rhythm/algorithm, honeycomb...; also fixes nk/nz/hm which were missing from the v13.39 edit), skipped endings with real continuations (dh vc33, bh vc17, sv vc10, sf vc8, qa/qi vc6, kw/pf vc5) or no gate-safe enders (tx/rw/tj/qe/sb/tb/pc/lh/vh/fw/nq/pk/zh/kt/cw/hw/nj/yc/yg/xo/md/mc); probeBonus turn cap removed (probes untried killer endings at any turn, untried-only condition self-limits); v13.52: opening aggression (user request: play more aggressively at the start - judged good strategy: probing maps victim weaknesses while hearts are full, and the 0.95 gate/band mean aggression only re-ranks safe words) - opening phase maxLen 8->10/trap 0.25->0.45/lenSoft 6->7, build trap 0.60->0.65, probeBonus window 3->6 turns/+2.0->+3.0 with ia/ft/ng endings added, and probe wired into bestProvenWord (was trap-scorer only, so most turns 1-6 picks never probed); v13.51: user-supplied dead-ending word list audit (fd/dz/sd/hd enders) - 22 of 30 already Valid but gate-blocked abbreviations (afd/cfd/usb-class p=0.29-0.68, correctly unplayed: server rejects abbreviations, cf. akc/akh/akamai in Bad); added the 4 real headwords missing from Valid (gaidhealtachd/camanachd/vozhd/lodz) Name+Raw tier and Manual floors hd=0.85/sd=0.80 (VCount[hd]=VCount[sd]=0, only debris enders existed in Valid); skipped musd/paysd/zuhd (unverified abbrev/transliteration); v13.50: ery/ary floors made permanent (ery 0.65->0.90, ary 0.45->0.75) - live-boosted mid-match vs takamui28 whose 3-letter prompts averaged 10.2s vs ~11s budget; user approved permanently after seeing it work (bakery spam ~4.0); v13.49: Indonesian-victim trap swap (user directive: vs Indonesians use the ing trap instead of x) - victims flagged Indonesian via username markers (indo/nusantara/jakarta/-bandung/surabaya/jogja/wkwk/anjay/bocil...) at victim assignment or by playing an Indonesian word / unknown ng-initial word (len>=5, not in Valid; nguyen-class Valid names never flag); vs a flagged victim Dict.spamBonus adds CONFIG.IndoTrap.NgBonus (+6) to -ng endings and subtracts XPenalty (-6) from x endings, re-ranking only gate/proven-safe words, all other victims unaffected; v13.48: ng trap floor (opponent advice relayed by user: 'use ing trap') - measured: the ing prompt itself is EASY (VCount[ing]=94, lifetime opp ing n=5 f=0), but the 2-letter ng handover from -ing words has only VCount[ng]=3 continuations (ngwee/ngoko-class) + 7 name answers (nguyen/ngai/ngaio...), never handed in seeded data. Manual ng=0.85: normal probs term ~+1.1 spam on the 3,677 gate-safe -ing words, DeadBonus term (~+1.9) once the 3 ng continuations burn mid-match. Cheap lottery ticket on ultra-safe verbs, not an ery-class finisher; v13.47: deadGuess tier-3 tiebreak by validity (ku death autopsy vs takamui28: after kurtz/kulak band gambles and kung p=0.98 name rejection, the real ku pool burned by both sides in a 6p dirty table; dead-guess shortest-tier3 landed on 3-letter dwyl debris 'kue' p=0.54 for the fatal turn 60 - tiers 0-2 keep shortest (curated), tier 3 now takes highest pValid); v13.46: rare-pick validity band (ku autopsy vs takamui28: rare branch let trap score override validity - kurtz p=0.77/tz-ending and kulak p=0.89/ak-ending beat unused kudos/kudu/kurta p=0.97-0.98, both rejected, heart lost; bestP<0.70 garbage-pool guard never triggered because bestP was 0.98. Fix: pass 1 computes bestP, scoring pass only ranks candidates within 0.05 of bestP - trap still ranks equals, cannot buy coin flips over safe words. Live emergency tweak applied mid-match first (RareTrap 0.35->0.05, RareValidityWeight 5->10 via getgenv, no reload); file defaults unchanged since the band makes them safe); v13.45: ezed + anky answers (user report: Erenn9191 survived an ez prompt by playing ezed, a word absent from Valid; and asked the anky answer) - ezed merged as server-proven (Good=true: opponent acceptance is proof, like the Good file) + Name/Raw tier, ezes/ezing paradigm siblings as unverified Name+Raw candidates, missing ankyl- plurals ankylosaurs/ankylosauruses/ankylostomiases merged (anky pool already had 29 starters incl ENABLE ankylosing, our Pick); v13.44: eft/ft traps + sesq depth (user request - an opponent plays eft-ending and sesqui- words) - offense: Spam.Manual ft=0.85 (311 words end ft, zero real ft continuations: Remaining(ft)=0, only dwyl abbreviations fth/fthm exist; DeadBonus raw-weight term applies from match start) and eft=0.75 (only efts/eftsoon/eftsoons/eftest continue eft; dead term once they burn), defense: MW efter + MW sesq words missing from Valid merged Name+Raw tier (sesq had 50 starters but zero server-proven, Bad sesqui/sesquibasic untouched); v13.43: ez counter-depth round 2 (user request, thefreedictionary words-that-start-with-ez; TFD returns 403 to fetchers so MW wordfinder ez + dwyl name list used instead) - ez Valid pool was 12 starters with Remaining=2 (only ezekiel/ezra proven): ezechiel+ezetimibe (MW headwords) + ezine + names ezequiel/ezri/ezzo/ezara/ezarra/ezechias/eze merged Name+Raw tier-55000 like the ak blocks, Bad ezan/ezba untouched; v13.42: MW ak wordfinder list (130 words begins/ak, user request) - 67 missing merged Name+Raw tier-55000 like the v13.41 SOWPODS block, Bad exact words skipped at runtime (akh), crushed Bad families still lose via BadFam/pValid; ak starters 146->~212; v13.41: ak counter-depth (user request, TagalogTranslate ak list) - the 24 SOWPODS ak words missing from Valid merged as Name+Raw tier (deadGuess tier 2); the site's 43 Tagalog ak words merged ONLY under tl/fil LocaleId, because the server rejects Tagalog under en (ako/aku already in Bad) and unconditional merges would displace akita/akkad-class name guesses on dead ak turns (deadGuessContinuation is shortest-in-tier); v13.40: ia countering (user request) - offense: Spam.Manual ia=0.60 (5,746 words end ia but scored zero trap preference; ia has only 13 ENABLE continuations, all obscure iamb-family/names, and the server hands ia at near-normal rate (CountModel bin 10-19 x0.73), so ia-enders now score ~2.6 spam bonus, bakery/ery class), defense: SOWPODS ia words missing from Valid plus iain/ianto/ianthe/iana merged name-tier like the ez block, ia added to CountModel.Watch; v13.39: XY/DH no-type fixes + mined trap endings - (a) garbage abstention bypassed on thin pools (<=48 words left, xy/dh class: idling just eats the strike), (b) unreadable letter-choices fall through to normal typing instead of idling, (c) silent session-change turn exits now log, (d) Spam.Manual extended with dictionary-mined zero/near-zero-continuation endings over the full 368k Valid set (64 dead 2-letter endings found: fd/cg/gs/rd/dz/sz/vz/lk/lm/wn/ws/lf/rk/nf/nv/vt/vp/bg/bm have NO continuations - trap words like himself/stripings/aboard/beanstalk; near-dead ck/ff/nd/ns/rb/rv/wk with 1-4 continuations; dead 3-letter lambda/hawaii/iraqi/babka/pizzazz/redoubts/miaow; (e) new Spam.DeadBonus scores manual floors >=0.70 with zero remaining continuations by raw handover weights, bypassing CountModel x0.03 suppression that left them inert - himself went 0.20->~1.9 spam bonus, only re-ranking gate/proven-safe words); v13.38: Roman numerals merged algorithmically (user list 1..999 extended to 100,000, standard subtractive notation, len 2..18 only - millions would be 100+ repeated M/C letters, over every length/budget cap; merged as name-tier words via batch sorted-merge, existing dictionary words keep their real tier, Bad never resurrected; numerals the server accepts once enter the proven Good pool through the normal learning loop); v13.37: anti-stall fixes after the gel turn froze with usable words on screen - (a) es hole-fill set cached as plain text (es_holefill_cache.txt) so loads/reloads skip decoding 636k-word JSON and reload gaps shrink, (b) dictionary-not-ready turns now fire a one-shot lastResortWord guess instead of being skipped unplayed, (c) if the answer box already shows a complete valid unused word starting with the prompt, submit it as-is instead of ignoring/fighting it (Used/Bad still excluded), (d) typing aborts now log the reason/state; v13.36: hole-fill prefix count now proper extensions only - v13.35 counted the bare word "leta" in sorted as a continuation, blocking the whole leta family; v13.35: heart lost on prompt leta - zero dictionary continuations (abstained at p=0.53, took the expiry heart anyway): (a) es/pt hole-fill merge from probe_es_index.json - Spanish words whose first-4 prefix has NO continuation in the dictionary join as name-tier words (letal/letargo/letania family and every other dead-prefix hole), (b) deadGuessContinuation synthesizes the best prefix+letter candidate when the prompt has no dictionary continuation at all (never returns the prompt itself), (c) garbage abstention no longer applies on dead prompts (promptIsDead or 4+ letters): a timeout strike is certain there, so the one-shot guess is free; v13.34: kill-ending hardening from lifetime opponent data (2306 turns, 149 fails): manual spam floors for ery/ary/iz/tz/az/ay (ery 5/6, iz 6/8, tz 4/9 kills; shrunk rates alone under-ranked them), early-match probe bonus (first 3 turns: untried killer endings vs this victim score +2 in the trap scorer, gated words only), Alien-ready multiplier 1.5->2.0; v13.33: user wordlists merged - English -is/IS-/-ak words added unconditionally, borrowed/name AK words as name-pool entries, Spanish -is/IS-/AK- words under es/pt only (validator language-scoped); v13.32: always-aggressive directive - spam/impossible/leaf-denial terms lifted out of trap/safe gating in both scorers (still gate-filtered, so pressure is free), struggling trap-halving removed, and the full Spanish -ez vocabulary merged under es/pt locale (accent-stripped; ez-ending spam ammunition + ez-starting prompt answers); v13.31: aggression restored - heartsLost/match counters now reset on table change (stale carried heartsLost=4 had safe mode stuck on forever, feeding easy endings), struggling halves trap instead of disabling it, Alien cooldown floor raised, and Dict.killerWord plays zero-continuation handovers over proven-first when a gated-safe candidate exists; v13.30: long-word timing floors - word-speed factor clamped to [0.90,1.25] and tempo floored at 0.88 for 10+ letter words, hurry mode keeps a >=110ms mean floor on long words instead of collapsing toward 50ms gaps, and the global key floor rises 0.065->0.075; v13.29: ais-spam - Spanish/Portuguese -ais verb forms merged under the matching locale (accent-stripped) and ais added as a manual spam floor (ais continuations in English are basically aisle/aisles only); v13.28: is-spam manual floor added to Spam.Manual (words ending -is handed back repeatedly exhaust the small is-continuation pool over a match; proven/gated words only, same free-pressure mechanics as ak spam); v13.27: speed-of-win - longest-word handovers maximised (length bonuses strengthened in phases and proven scoring, DeadEnd kill bonus and Spam bonus raised, HardWeight up), Alien cooldown tracking (Extend fires observed on opponent turns; kill terms scale x1.5 when ready, x0.4 while cooling down); v13.26: cross-locale Bad sharing for ENABLE words - English ENABLE rejects (akela class) carry into es/pt pools so they are not re-learned for a heart; Spanish-only rejects (yeso class, not in ENABLE) are not shared and stay playable under es/pt; v13.25: leaf-denial vs healing victims - when the next player has Lily, words are bonused by Dict.leafDenial (probability the handover they receive has NO 10+ letter continuation, so no leaf can grow and no heal can happen); v13.24: markGood locale relaxation - under es/pt account locale, opponent reveals enter Good again (same validator dictionary scope now); en-us guard unchanged; v13.23: Good-pool purification - opponent-language words (oscillez/onix/yeso class, proved only by es/pt-locale opponents) are purged from Good at load under en-us and filtered out of proven picks at runtime (own foreign record is 0/3, so nothing legit is lost); v13.22: locale-scoped pools - if Roblox account language is es/pt, Bad/Good/foreign-stats use per-locale files and ento foreign words regain full eligibility (the server validator is language-scoped per player; under en-us nothing changes); v13.21: language-scoped acceptance fix - the server validates per-player language (validator getPlayerLanguageId): Spanish/Portuguese words opponents prove (yeso-class) are rejected for this English-locale account (own foreign record 0/3), so ento trusted/bonus eligibility now requires list-plausible or proven words (Enable/Good/pValid>=0.85), foreign gerunds lose preferred tiers everywhere; v13.20: no letter limits - phase length caps raised to 18 with length bonuses instead of penalties (long words hand multi-letter prompts and grow Lily leaves; budget-based maxRem still guards typing time), proven-word scoring now prefers longer words, safe mode no longer caps length, and coin-flip guesses abstain entirely instead of adding a strike on top of the timeout; v13.19: Extraterrestrial kill optimization - when Alien is equipped, words are additionally scored by alienKillScore: the probability-weighted impossibility of the prompt after Extend fires (extensions leaving 1-2 continuations, or a base prompt with none), on top of extension difficulty; v13.18: full win-hardening - Bad now beats Good in pValid and the loader purges Good-intersect-Bad (yeso/yesca-class opponent-language words the server rejects for the user), markGood only accepts my own words or list-plausible words, garbage prompts with no trusted continuations abstain instead of adding a strike on top of the timeout, and last-heart safe mode survives reloads via carried heartsLost; v13.17: qi pool fix - qigong/qis added with frequency priors (the alpha list lacked qigong entirely; the qi turn coin-flipped to qindar among tier-4 equals and lost a heart); v13.16: chat pause - while you are typing in chat (or any non-answer TextBox), the auto-typer waits instead of typing over you, then resumes the same word when you stop; v13.15: deliberate dead-prompt spam - words ending in proven opponent-killer endings (ak/ez/iz/ery/tz/az/ay/eak, data-driven from lifetime opponent fail rates in Opp.stats) get a probability-weighted spam bonus in trap and proven-word scoring, so the script hands the victim those prompts on purpose with safe words; v13.14: win-strategy upgrade - server-proven words are now picked first whenever one fits (trap value only chooses among proven words), the answer TextBox is read directly instead of the laggy key display, unknown/category questions are answered best-effort with gloss-matched category word lists (no Bad-marking on category rejects), and typo-plan chance is cut; v13.12: garbage-retry reverted (ak turn 181 burned three strikes on akc/akh/ako where one guess + timeout costs two), dead guesses now require pValid>=0.35 unless nothing else exists (family-crushed akene/akelas at p=0.21 were being picked), and Merriam-Webster ak words added (akita/akkad/akkadian/akara); v13.11: ez-name pool added (ezio/ezel/ezana/ezelle/ezell/ezekias/ezmeralda merged as name-pool words) - the alpha list has only 8 ez-words and Remaining(ez) reached 1 under ez-prompt spam; v13.10: garbage-prompt damage control from the ez turn (ezan tier-6 guess invalid, script idled, timeout at expiry cost the heart): when every candidate is a coin flip, spend remaining budget on another distinct guess instead of idling into a timeout strike, and prefer name/place words in garbage pools (server accepts names often); v13.9: per-victim weakness learning - the next player's own failed/slow prompts are recorded per foe and fed back into trap scoring via victimExpectedDifficulty, on top of global prompt difficulty; v13.8: Extraterrestrial (Alien) pet mode - when Alien is equipped on my seat and not negated, words are also scored by how hard the one letter Extend adds to the next player's prefix makes their prompt (extension difficulty over all 26 letters, weighted like the game's own choice, cached per turn); v13.7: super-sparse prompt fixes from the sesq turn (two tier-6 rare guesses burned two strikes and a heart): rare-pool unproven picks are one-shot only, 4+ letter prompts always take the proven/dead-guess path, rare pools where every candidate is a coin flip pick the shortest near-best word instead of chasing trap value, and backspace-after-reject now verifies the box is actually empty before a retry types; v13.6: win mode - survival now dominates pressure: proven (Good) words get a large bonus, the validity gate is raised (0.95, survival 0.97), trap/hour weights are cut and late phases favour common/short words, unproven-word penalties are raised, and safe mode also triggers on the last heart; v13.5: -ento/-endo/-ando pressure pool added (words ending ento/endo/ando incl. -iendo gerunds and -mento nouns, flagged in Dict.Ento, merged into the dictionary, trusted-pool eligible with EntoBonus, preferred in dead-prompt guesses; they hand opponents nto/ndo/to prompts); v13.4: mineral/gem/ore vocabulary added to the dictionary (flagged in Dict.Minerals, merged into Valid/Sorted/Count at load, trusted-pool eligible with a small score bonus, preferred in dead-prompt guesses); v13.3: stale Used words no longer carry across matches or lobby reloads (a 242-word stale set was blocking every proven continuation on prompts like ak, so every ak turn became a blind guess and a strike), and dead prompts with no proven word left guess the shortest untried word; v13.2: win-rate fixes - correct answers are now detected via answerReceived (the correct reply carries a message GUID, which had silently killed outcome learning: 0 correct in 84 logged turns), dead prompts (3+ server-rejected words for that prompt) get a proven word or a single guess, retries and rescue guesses are capped so one turn burns at most 2 strikes, backspace-after-reject no longer assumes an empty box, and after 2 misses in a match the script stops trapping and plays safe short words; v13.1: typing speed lowered to 85 WPM (0.141 s per key) and rare prompts no longer get a 0.8x typing speedup; v13.0: the game now starts the answer box empty and shows the prompt above it, so the whole word is typed instead of only the letters after the prefix (the old build pre-filled the prefix); v12.9: rescue ladder searches every unused list word with relaxed limits, then SOWPODS-only words, before frequency tokens; tier statistics ignore words outside the lists; v12.8: Hint pet reader, hinted word starts get a score bonus; v12.7: TZ spam, proven tz-ending words take top priority from turn 1; v12.6: Hydra trigger model learned from the logged Duplicate turns (fires depended on the raw dictionary word count: fired at 13-60, not at 0-7), answers weighed over all dictionary words, doubled-consonant -es forms; v12.5: Hydra answer-mass model: plain forms (plural, -ed, -ing, -er, -ly) of a Duplicate word count as the cheap answers, Hydra now picks words whose remaining answers are the least findable; v12.4: server-aware handover model: how often the server hands out a 2 or 3 letter ending depends on how many words start with it (learned from the handover log, held-out log-likelihood -0.958 -> -0.788), hard-ending watchlist in the log; v12.3: length-aware 1/2/3-letter handover model seeded from the handover log (trap and dead-end scoring depend on word length), press mode against flawless fast opponents, dirty-phase words up to 14 letters; v12.2: global validity gate 0.90 (measured in two matches: validity >= 0.95 was accepted 100 of 101 times, below 0.80 only 8 of 17), 3-letter tokens outside the word list no longer picked, no Duplicate planning when my seat has no pet; v12.1: human-paced typing with a real per-key floor and no pile-up on it, think/submit/typo-notice times at human pace, 2-letter tokens outside the word list no longer picked as careful retries, last-heart validity gate; v12.0: Lily heal mode: 10+ letter words while a heart is lost; v11.1: opponent answer-time learning, handover log; v11.0: dead-prompt rescue, dead-end hunter, next-player pressure, learn from every handover, anti-AFK, Z pressure, opponent learning, latency-proof typing; v9.1 base: phases, Hydra-aware, rare-prompt mode, ENABLE-backed validity, live-pool trap, faster typing, careful retries, name pool, calibrated word validity, rejected-word families)
+    Finish The Word! [ SUMMER ]  -  human-like auto typer  v13.89 (v13.89: Hydra cross-locale safe-prefix bonus (rule from HYDRA_PETS HTML analysis, extracted statically - the page uploads your lists to an embedded Discord webhook, never run it): when Duplicate is predicted ready, words safe in at least one available language list (>=5 continuations, all >= word+5 chars, short-continuation veto; all-languages intersection measured 1/440k on Finist lists, effectively disabled) gain CONFIG.Hydra.SafeBonus (v13.88b: trigger-model F1 refit - previous higher-cut tie-break degenerated to cut=771/never-fire, pinning fireP at 0.03 and disabling Duplicate planning; cut now ~10.5 with all 8 observed firings caught. Safe semantics changed to OR across available lists (all-languages intersection measured 1/440k, effectively disabled)); v13.89 opponent-locale Hydra targeting: victim locale inferred from exclusive-list answers (>=3 samples, >=70% share, stored on the foe record), fireP then uses opponent-locale continuation count vs the game's >3 rule and hydraDifficulty scores their list only (short continuation = easy escape, -1.5); v13.89b adds an inflected-form bonus on ready turns (expansions not expansion: denies the copycat reply, at the cost of the lock itself); v13.90: killer credit floored by merged remaining (aliveEst pool-exhaustion no longer credit-1s endings like xy with 40 merged continuations - sexy autopsy) + opponent-locale difficulty for normal trap scoring (victimExpectedDifficulty scores endings in the inferred victim locale list; v13.90b: rotation-phase learning (server windows every `every` my-turns at unknown per-match offset - first observed fire sets the phase, off-phase fires invalidate it; hydraProbability now goes through readyAt so qualifying words are saved for actual window turns instead of wasted off-window, e.g. nova/asia at turns 16-17); v13.90c: localeCount scan cap (600) + per-turn memo and safeIn cap (400) - uncapped 1-letter locale scans per candidate froze turns past budget (turn 55 timeout, lost heart); v13.90d: Duplicate planning now requires the Hydra pet itself (State.hasHydraPet from MatchPets PetIds, set in lilyCheck; was any-pet-equipped, so Lily/Alien users planned fires that can never happen) and Lily picks score trap value in the victim's inferred locale (victimExpectedDifficulty, was merged expectedDifficulty); v13.90e: deadGuessContinuation tier<3 equal-length tiebreak by pValid (meta autopsy: tier1 5-letter 'metad' p=0.91 alphabetical-first beat 'metal'/'metas', rejected, user salvaged manually; one-shot guess then stopped by design); v13.90f: GUI translator (ES->EN) renders Spanish UI text in English - built-in phrase dict + cached MyMemory fallback (multi-word Spanish-looking labels only; prompts/TextBox untouched), scans PlayerGui every 2s + on new descendants, cache persists to AutoTypeWords/translate_cache.json; v13.91: whole-game coverage (Roblox localizes exact Text keys under es-es, so final English text gets a trailing space to break the key match - verified live Invite/Invitar) and Workspace signs/leaderboards/overheads are scanned too, with per-instance Text-changed hooks; v13.92: key-breaking suffix is now zero-width space U+200B instead of a plain trailing space (plain space visibly shifted centered text - user report; ZWSP verified to break the key at zero width, legacy space suffix migrated); v13.93: format-pattern localization keys ("Day {n}", "Time Boost x{n}") ignore trailing ZWSP - breaker now also inserts ZWSP after the first word (verified live: "Day<ZWSP> 3" renders English), RichText excluded; v13.93: deadGuessContinuation common-pool override (under autopsy: obscure Ento tier2 'unders' p=0.63 shortest beat common Enable words p=0.70, rejected, user salvaged manually - a common Enable/LocSet/Good word with >= validity now displaces a non-common best below 0.9); v13.94: one retry after a rejected dead-prompt guess when the pool is abundant (aliveWords>48) and budget remains (thin pools keep one-shot rule - ak/sesq lessons); v13.95: Rime pet playbook (abilityCollection.rime "Shadow": correct -x/-ly/-ing/-mn words stack, 3rd steals 6s from next round; LilyApi.RimeCheck/VictimRimeCheck seat detection mirroring Alien, Dict.rimeBonus in both scorers - flat StackBonus building, ThirdBonus+hardness-scaled on the triggering stack so the steal compounds the hardest handover, Dict.rimeNote stack tracking from answerReceived, per-match reset + reload carry); v13.96: Rime maximized (StackBonus 3->8 + BuildImpossibleWeight 12 on building stacks; triggering stack dominated by ImpossibleWeight 60 * impossibleScore + ThirdHardWeight 3 so the steal lands on a dead-end handover; killerWord prefers a suffix killer with imp>=0.12 on trigger turns); v13.97: Alien (Extraterrestrial) upgrade - extension remaining/difficulty scored in the opponent's inferred locale (server weights by answerer languageId; extRemFor/extDifficultyFor forward-declared, weak-prompt adjustments included) and phase-learned cooldown (opponent AnswerBegan counter + fire residue mod 3, readyNext for the upcoming opponent turn; scorers x2.2 ready/x0.4 off/x1.2 unknown, killer bar lowered unless proven off; per-match reset + reload carry); lists (EN alpha cache, ES index, optional pt/id/fr txt) build lazily in background. v13.87: AK trap revival (user report: ak trap unseen for a while) - gate spam exemption: real-vocabulary (Enable/Good/LocSet) words with Spam.Manual-floored endings (>=0.60) bypass the 0.95 gate at EN-cap validity (ak-enders kayak/anorak/beak-class were p=0.70 under es and filtered out before spam scoring; Name-tier phantoms still excluded, fragile needs shield up); kayak/anorak added to Spanish wordlist (LocSet on load); v13.86: Lily sleeve trick (user directive: improve whenever I equip Lily) - (a) Lily farming stays available while struggling when hurt (was disabled exactly at 1 heart since hp<=1 implies struggling - heal path now works at death's door, MinValid 0.96 kept); (b) last-heart pure-heal scoring in pickLilyWord (trap weight 0, length penalty 0.5 - shortest safest 10+ word); v13.85: killer-word phantom guard (live autopsy: borrachez/grosez Name-tier ez phantoms struck on easy b/g prompts while tier6 avilantez/gilipollez/reconditez/hectiquez accepted) - killerWord excludes Name-tier candidates; common (non-rare/dead) prompts without shield require MinP 0.97 for killer gambles instead of LocSet-floor 0.90; v13.84: rare-branch near-drop guard (nyet autopsy: rare override bypassed sleeve shield-down survival logic and shortest-won nyet over nylon) - shield down + strikes at threshold-1 picks highest-validity candidate in rare pools too; v13.83: rare desperation-band trust (xyla-over-xylem autopsy: no locale-valid xy candidate exists under es, shortest debris beat the real Enable word) - when bestP<0.80 Enable words count as class-1 and trust class outranks length in the rare override; v13.82: HeartDragon sleeve trick (user directive: max win rate when I equip HeartDragon) - while MY shield is up: gate relaxes to 0.88 (0.92 at 1 heart), trap multiplier x1.35, killer-word last-heart threshold (0.97) bypassed to normal 0.90 - the shield negates the heart drop a threshold strike causes, so spend strikes on pressure; conversely shield-down + strikes at threshold-1 forces 0.97 survival validity even at 2 hearts; recharge learned adaptively from observed pop intervals (mine + victim) instead of fixed 8; v13.81: Spanish user-wordlist LocSet marking unconditional (already-Valid Spanish words like ixora/kermes/kendo were EN-capped 0.70 because addWord short-circuit skipped the mark); v13.80: IX handover traps with/without Alien - Bad-aware aliveEst (BadTally per turn) in impossibleScore/spamBonus-dead-term/loop-break/alienExt estimates (global remainingFor untouched); ix added to Spam.Manual floor 0.90, probe endings, and shield-burst killer set (fenix/onix-class ix-enders now score as pressure; Alien-ready extension modeling inherits Bad-aware ixo/ixa estimates); v13.79: victim HeartDragon shield recharge assumption in VictimHeartDragonCheck (was down-forever after first heart drop; pop detection + burst windows now re-arm); v13.78: Spanish ke- words kermes/keratina/kebab/kendo added to user wordlist (LocSet on load) - ke pool was LocSet-empty, EN fallback picks struck twice; v13.77: ixora added to Spanish user wordlist (LocSet on load) - ix rare pool was LocSet-empty after ixia Bad + ixil rejected; v13.76: rare-override trust-class tiebreak (Good > Enable > locale-Valid > Name > debris at equal shortest length - phantom normalized Name-tier words lose ties to canonical locale words); v13.75: rare-pool garbage pick fix (live autopsy: yeson phantom normalized word p=0.90 beat yeso on trap/noise) - shortest-word override widened bestP<0.70 -> <0.95, name preference only on length tie; v13.74: dead-prompt locale fixes (live autopsy turn 18: prompt i dead-classified on 3 lifetime Bad rejects -> deadGuess illite (EN Enable tier0) rejected by es validator, heart lost) - (a) promptIsDead requires majority-burned pool (bads*2>=total), not just >=3 Bad; (b) deadGuessContinuation tier trust is locale-exclusive (LocSet only under es/pt, Enable only elsewhere); v13.73: untypeable-char strike fix (live autopsy: killer word niáez typed with a non-a-z char the box drops -> invalid) - Dict.Sorted final assembly drops non-[a-z] words (es-index ñ/accent survivors), plus find-filter guards in bestProvenWord/bestGoodContinuation/foreign pool; v13.72: MAX AGGRESSION rework (user directive: maximum pressure to win easily; why gold/diamond-class plain words played - proven-first short-circuit + 0.45*len term + GoodBonus 5.0 + opening rankWeight 0.70/trap 0.45 buried killer endings) - (a) bestProvenWord: len term 0.45->0.08, difficulty term victim-aware x3 (proven pool is validity-safe, maximize pressure inside it); (b) GoodBonus 5.0->1.5 (0.95 gate still enforces validity, trap endings can now outrank plain proven words); (c) Phases: trap up / rankWeight down / top-pick share up in every phase; v13.71: OJ/IXO/ER give-up fixes - (a) 3-letter clause admits LocSet words + allowShort pass (ojo/era class); (b) final choosePrefixWord pass ignores budget maxRem (ixora/ixodes rem3+ under time pressure); (c) rescue-empty falls back to Dict.deadGuessContinuation (incl. synthesized extension) before giving up; (d) large-pool common prompts (aliveWords>120, er class) get a second careful submission instead of one-shot give-up; v13.70: LocSet marks every es-index word during scan (not only newly merged) - yerba/yeso-class Spanish words already Valid via EN lists now get the .90 locale floor instead of the .70 EN cap; v13.69: locale-affinity pValid calibration (YE autopsy: EN words capped at .85 still outranked the .77 Spanish pool, picker kept choosing yesterday-class EN words the ES validator rejects) - under es/pt non-LocSet words now cap at 0.70 (was 0.85) and LocSet words floor at 0.90 (validator-native), Good-proven still .995 above both; trusted-pool Rank clause + deadGuess tier also locale-gated (LocSet = trusted/tier-1 under es/pt); v13.68: sesquicentenary autopsy fixes (turn 7 se prompt: all safe se words Bad-blocked under es, gate keep-set empty -> unfiltered trap pool picked 15-letter EN sesquicentenary (ary ending, p=.78) -> ES validator rejected) - (a) trusted pool: EN Enable trust disabled under es/pt, LocSet words are trusted there; (b) gate keep-empty now falls back to the validity band (bestP-0.05) instead of the fully unfiltered scored list; v13.67: ES-validator trust cap + typing floors (user strikes autopsy: icon/underdo/yggdrasill - EN Enable words trusted at .99 under the es validator and rejected; long-word hurry bursts felt inhuman) - pValid caps non-LocSet words at 0.85 under es/pt (Good-proven already returned above, Spanish pools uncapped), Spanish user-list words now LocSet-marked; KeyDelayMin 0.075->0.095, hurry floor unified at max(KeyDelayMin, KeyDelayMean*0.85), short-word hurry factor 0.78->0.9; v13.66: cross-locale Good poisoning fix (strikes autopsy in es match: icon/zezayerez/zezayerez - opponent-accepted words from another validator entered Good via unconditional es markGood, then got replayed and rejected; EN Enable trust also leaked into es picks) - (a) markGood + bestProvenWord filters now gate es/pt trust to Dict.LocSet (built by es index + hole-fill merges) + Name, EN Enable/Rank trust disabled under es/pt; (b) new es/pt Good purge mirroring the en one (keeps LocSet/Name only, persists via saveGood); (c) completer merge no longer assigns Dict.Name (scan fragments drop to obscure tier); (d) BUGFIX Dict.Sorted rebind before Ready (Roman/hole-fill merges rebound local sorted, leaving Dict.Sorted stale - pickWord/deadGuess/killerWord were blind to Roman numerals and hole-fill words); v13.65: full Spanish index merge, es-gated (user decision: better to have it) - probe_es_index.json 636k accent-normalized len3-18 merged as Name-tier behind proven es answers (closes hablar/hablaba/hablaron-class conjugation gaps that hole-fill-only coverage left; gate/band contain dilution, cost is es-only load time); v13.64: winning-position aggression (user: more aggressive to win easily) - (a) gate relaxes 0.95->0.88 only when ahead on hearts AND foe has failed (never when fragile/low hp); (b) killerWord bar 0.25->0.12 while Alien is ready (extension makes near-exhaustion lethal); (c) fed-mirroring arms after 2 feeds at 0.80 (was 3 at 0.70); (d) ia floor 0.60->0.80 (EN continuations 13 ENABLE, ES index 4 - scarce in both); v13.63: Spanish trap floors mined from probe_es_index.json 636k (continuations: ndo 0, nte 0, ia 4, ida 6, dad 26, ez 45, ion 62, ais 67, ura 80; enders: ndo 10809 via -ando gerunds, ais 41312, ia 16331) - Manual ndo=0.90 nte=0.85 ida=0.80 ion/ais/dad=0.70 ura=0.65, ez raised 0.25->0.50; probeBonus += ll/ndo/ion/ida/ais/nte/dad. Floors apply in all locales (inert under en where enders are rare) and activate fully once the account locale is es (script reload re-detects LocaleId, es pools + hole-fill load); v13.62: Word Completer dictionary merged (user request: add ALL its words) - exe packs dictionary compressed (strings extraction yields only UI text; zlib/deflate scan finds nothing); extracted live from the running process memory as UTF-16LE (182,146 distinct candidates incl. noise, probes dhoti/akimboer/zymurgy/xciii/screak all present), saved AutoTypeWords/completer_mem16.txt; load-time filter len>=3+vowel+no triple-repeat+not Valid/Bad, batch linear merge in place, Name-tier no-Raw; v13.61: ak gap pool += akmola (place, former Astana name) + akimboer (completer comparative inflection) from user's word completer output - checked live: akineses/akaryotes already merged (v13.41), akmola/akimboer were missing; akimboes/akimboed-class dubious inflections deliberately not added; v13.60: ak gap-fill from all local wordlists (user word-completer test): 177 unique ak words across enable/sowpods/dwyl/alpha/popular/count lists, 40 missing from Valid - 24 recognizable names/places merged Name-tier no-Raw (akhenaten/akhetaton/akhmatova/akutagawa/akutan/aksum/akure/akyab...), Bad four auto-skipped, German compounds/Indonesian akademi/obscurities skipped; v13.59: HeartDragon shield play (user now runs HeartDragon: play perfectly with it equipped) - shield state tracked behaviorally for BOTH pets (pop = fail at/past learned heart threshold with no heart drop in 1.2s; heart drop proves shield was down; recharge assumed after CONFIG.ShieldDragon.RechargeRounds=8, unmeasured - pet config not located in client modules): mine (LilyApi.HeartDragonCheck mirrors AlienCheck; pop detected in updateStrikes handler vs Me.hp, threshold learned in lilyOnDamage) -> garbage abstention bypassed while shield up (free lottery guesses: wrong costs a strike, shield eats the heart); theirs (VictimHeartDragonCheck per-foe hdragon/shieldUp/shieldDownRound, pop detected in foeTurn on incomplete foe turns, down proven in foeDamage) -> spamBonus bursts killer endings to >=0.85 during the BurstWindow=6 rounds after a pop; v13.58: loop-break guard (markie ak-in-ak loop: he answers ak prompts with ak-ending words so ak returns to us with the shared proven pool burned; State.currentPrompt now tracked per attempt (dryPick saves/sets/restores it) and Dict.spamBonus discounts endings equal to the current prompt x0.25 when remainingFor(prompt)<=2, rare branch -3 - breaking scarce-prompt loops instead of feeding them); v13.57: learn-from-the-opponent (Pentalogarithm autopsy: he won by perfect attrition - 0 fails in 89 turns, slow-but-safe medians, HeartDragon shield never needed - plus late-match scarce-pool spam ak/ll once shared pools burned) - (a) repertoire tracking: foeTurn records every prompt ending each feeder hands us (Foe.p[uid].fed), and Dict.spamBonus auto-floors endings fed >=3 times to 0.70 vs that victim (ak/ll mirroring without manual floors), dead term now uses effective rate; (b) impossibleScore partial credit for remaining 1 (x0.5) / 2 (x0.25) pools; v13.56: deadGuess AK tier fix (markie match autopsy: all 7 proven ak answers burned, dead-guess picked MW obscurities akle then aksa - both server-rejected, heart lost - because the v13.41/v13.42 ak merge blocks set Dict.Raw, tiering them 2 in deadGuessContinuation where shortest wins over akita-class names; fix removes Raw from both ak merge blocks so they fall to tier 3 (pValid tiebreak, scan-first = akami/akita-class names), live-applied first via Raw promote akita/akkad/akara/akkadian + demote aksa/akus/akua mid-match); v13.55: ak mirror floor raised (ak 0.25->0.60, user directive 'always counter ak' - opponent fed ak prompts twice in one match, both answered with proven words akron/akvavit; kayak-class spam 1.41->~3.2 mirrors ak back via gated/proven words only, defense pool unchanged: 5 proven remaining + 212-word MW/SOWPODS depth, deadGuess=akee tier1); v13.54: ll trap floor (opponent Pentalogarithm fed ll prompts twice in one match, both answered: VCount[ll]=5 proven pool llama/llamas/llano/llanos/lloyd burns fast under ll spam) - Manual ll=0.85 mirrors ll-enders (call/fall/tell spam ~4.7-5.0) back at the feeder, live-applied mid-match first then made permanent; v13.53: user-supplied 48-endings audit + always-aggressive probing - added Manual floors bs/nk/nz/rp/ie/ue/wt/nh/hl/dm/fc=0.85 and mb/hm/yp/wp=0.80 (zero/low ENABLE continuations with gate-safe enders: chunk/skunk, blurbs/grubs, blue/clue, slurp/sharp/warp, rhythm/algorithm, honeycomb...; also fixes nk/nz/hm which were missing from the v13.39 edit), skipped endings with real continuations (dh vc33, bh vc17, sv vc10, sf vc8, qa/qi vc6, kw/pf vc5) or no gate-safe enders (tx/rw/tj/qe/sb/tb/pc/lh/vh/fw/nq/pk/zh/kt/cw/hw/nj/yc/yg/xo/md/mc); probeBonus turn cap removed (probes untried killer endings at any turn, untried-only condition self-limits); v13.52: opening aggression (user request: play more aggressively at the start - judged good strategy: probing maps victim weaknesses while hearts are full, and the 0.95 gate/band mean aggression only re-ranks safe words) - opening phase maxLen 8->10/trap 0.25->0.45/lenSoft 6->7, build trap 0.60->0.65, probeBonus window 3->6 turns/+2.0->+3.0 with ia/ft/ng endings added, and probe wired into bestProvenWord (was trap-scorer only, so most turns 1-6 picks never probed); v13.51: user-supplied dead-ending word list audit (fd/dz/sd/hd enders) - 22 of 30 already Valid but gate-blocked abbreviations (afd/cfd/usb-class p=0.29-0.68, correctly unplayed: server rejects abbreviations, cf. akc/akh/akamai in Bad); added the 4 real headwords missing from Valid (gaidhealtachd/camanachd/vozhd/lodz) Name+Raw tier and Manual floors hd=0.85/sd=0.80 (VCount[hd]=VCount[sd]=0, only debris enders existed in Valid); skipped musd/paysd/zuhd (unverified abbrev/transliteration); v13.50: ery/ary floors made permanent (ery 0.65->0.90, ary 0.45->0.75) - live-boosted mid-match vs takamui28 whose 3-letter prompts averaged 10.2s vs ~11s budget; user approved permanently after seeing it work (bakery spam ~4.0); v13.49: Indonesian-victim trap swap (user directive: vs Indonesians use the ing trap instead of x) - victims flagged Indonesian via username markers (indo/nusantara/jakarta/-bandung/surabaya/jogja/wkwk/anjay/bocil...) at victim assignment or by playing an Indonesian word / unknown ng-initial word (len>=5, not in Valid; nguyen-class Valid names never flag); vs a flagged victim Dict.spamBonus adds CONFIG.IndoTrap.NgBonus (+6) to -ng endings and subtracts XPenalty (-6) from x endings, re-ranking only gate/proven-safe words, all other victims unaffected; v13.48: ng trap floor (opponent advice relayed by user: 'use ing trap') - measured: the ing prompt itself is EASY (VCount[ing]=94, lifetime opp ing n=5 f=0), but the 2-letter ng handover from -ing words has only VCount[ng]=3 continuations (ngwee/ngoko-class) + 7 name answers (nguyen/ngai/ngaio...), never handed in seeded data. Manual ng=0.85: normal probs term ~+1.1 spam on the 3,677 gate-safe -ing words, DeadBonus term (~+1.9) once the 3 ng continuations burn mid-match. Cheap lottery ticket on ultra-safe verbs, not an ery-class finisher; v13.47: deadGuess tier-3 tiebreak by validity (ku death autopsy vs takamui28: after kurtz/kulak band gambles and kung p=0.98 name rejection, the real ku pool burned by both sides in a 6p dirty table; dead-guess shortest-tier3 landed on 3-letter dwyl debris 'kue' p=0.54 for the fatal turn 60 - tiers 0-2 keep shortest (curated), tier 3 now takes highest pValid); v13.46: rare-pick validity band (ku autopsy vs takamui28: rare branch let trap score override validity - kurtz p=0.77/tz-ending and kulak p=0.89/ak-ending beat unused kudos/kudu/kurta p=0.97-0.98, both rejected, heart lost; bestP<0.70 garbage-pool guard never triggered because bestP was 0.98. Fix: pass 1 computes bestP, scoring pass only ranks candidates within 0.05 of bestP - trap still ranks equals, cannot buy coin flips over safe words. Live emergency tweak applied mid-match first (RareTrap 0.35->0.05, RareValidityWeight 5->10 via getgenv, no reload); file defaults unchanged since the band makes them safe); v13.45: ezed + anky answers (user report: Erenn9191 survived an ez prompt by playing ezed, a word absent from Valid; and asked the anky answer) - ezed merged as server-proven (Good=true: opponent acceptance is proof, like the Good file) + Name/Raw tier, ezes/ezing paradigm siblings as unverified Name+Raw candidates, missing ankyl- plurals ankylosaurs/ankylosauruses/ankylostomiases merged (anky pool already had 29 starters incl ENABLE ankylosing, our Pick); v13.44: eft/ft traps + sesq depth (user request - an opponent plays eft-ending and sesqui- words) - offense: Spam.Manual ft=0.85 (311 words end ft, zero real ft continuations: Remaining(ft)=0, only dwyl abbreviations fth/fthm exist; DeadBonus raw-weight term applies from match start) and eft=0.75 (only efts/eftsoon/eftsoons/eftest continue eft; dead term once they burn), defense: MW efter + MW sesq words missing from Valid merged Name+Raw tier (sesq had 50 starters but zero server-proven, Bad sesqui/sesquibasic untouched); v13.43: ez counter-depth round 2 (user request, thefreedictionary words-that-start-with-ez; TFD returns 403 to fetchers so MW wordfinder ez + dwyl name list used instead) - ez Valid pool was 12 starters with Remaining=2 (only ezekiel/ezra proven): ezechiel+ezetimibe (MW headwords) + ezine + names ezequiel/ezri/ezzo/ezara/ezarra/ezechias/eze merged Name+Raw tier-55000 like the ak blocks, Bad ezan/ezba untouched; v13.42: MW ak wordfinder list (130 words begins/ak, user request) - 67 missing merged Name+Raw tier-55000 like the v13.41 SOWPODS block, Bad exact words skipped at runtime (akh), crushed Bad families still lose via BadFam/pValid; ak starters 146->~212; v13.41: ak counter-depth (user request, TagalogTranslate ak list) - the 24 SOWPODS ak words missing from Valid merged as Name+Raw tier (deadGuess tier 2); the site's 43 Tagalog ak words merged ONLY under tl/fil LocaleId, because the server rejects Tagalog under en (ako/aku already in Bad) and unconditional merges would displace akita/akkad-class name guesses on dead ak turns (deadGuessContinuation is shortest-in-tier); v13.40: ia countering (user request) - offense: Spam.Manual ia=0.60 (5,746 words end ia but scored zero trap preference; ia has only 13 ENABLE continuations, all obscure iamb-family/names, and the server hands ia at near-normal rate (CountModel bin 10-19 x0.73), so ia-enders now score ~2.6 spam bonus, bakery/ery class), defense: SOWPODS ia words missing from Valid plus iain/ianto/ianthe/iana merged name-tier like the ez block, ia added to CountModel.Watch; v13.39: XY/DH no-type fixes + mined trap endings - (a) garbage abstention bypassed on thin pools (<=48 words left, xy/dh class: idling just eats the strike), (b) unreadable letter-choices fall through to normal typing instead of idling, (c) silent session-change turn exits now log, (d) Spam.Manual extended with dictionary-mined zero/near-zero-continuation endings over the full 368k Valid set (64 dead 2-letter endings found: fd/cg/gs/rd/dz/sz/vz/lk/lm/wn/ws/lf/rk/nf/nv/vt/vp/bg/bm have NO continuations - trap words like himself/stripings/aboard/beanstalk; near-dead ck/ff/nd/ns/rb/rv/wk with 1-4 continuations; dead 3-letter lambda/hawaii/iraqi/babka/pizzazz/redoubts/miaow; (e) new Spam.DeadBonus scores manual floors >=0.70 with zero remaining continuations by raw handover weights, bypassing CountModel x0.03 suppression that left them inert - himself went 0.20->~1.9 spam bonus, only re-ranking gate/proven-safe words); v13.38: Roman numerals merged algorithmically (user list 1..999 extended to 100,000, standard subtractive notation, len 2..18 only - millions would be 100+ repeated M/C letters, over every length/budget cap; merged as name-tier words via batch sorted-merge, existing dictionary words keep their real tier, Bad never resurrected; numerals the server accepts once enter the proven Good pool through the normal learning loop); v13.37: anti-stall fixes after the gel turn froze with usable words on screen - (a) es hole-fill set cached as plain text (es_holefill_cache.txt) so loads/reloads skip decoding 636k-word JSON and reload gaps shrink, (b) dictionary-not-ready turns now fire a one-shot lastResortWord guess instead of being skipped unplayed, (c) if the answer box already shows a complete valid unused word starting with the prompt, submit it as-is instead of ignoring/fighting it (Used/Bad still excluded), (d) typing aborts now log the reason/state; v13.36: hole-fill prefix count now proper extensions only - v13.35 counted the bare word "leta" in sorted as a continuation, blocking the whole leta family; v13.35: heart lost on prompt leta - zero dictionary continuations (abstained at p=0.53, took the expiry heart anyway): (a) es/pt hole-fill merge from probe_es_index.json - Spanish words whose first-4 prefix has NO continuation in the dictionary join as name-tier words (letal/letargo/letania family and every other dead-prefix hole), (b) deadGuessContinuation synthesizes the best prefix+letter candidate when the prompt has no dictionary continuation at all (never returns the prompt itself), (c) garbage abstention no longer applies on dead prompts (promptIsDead or 4+ letters): a timeout strike is certain there, so the one-shot guess is free; v13.34: kill-ending hardening from lifetime opponent data (2306 turns, 149 fails): manual spam floors for ery/ary/iz/tz/az/ay (ery 5/6, iz 6/8, tz 4/9 kills; shrunk rates alone under-ranked them), early-match probe bonus (first 3 turns: untried killer endings vs this victim score +2 in the trap scorer, gated words only), Alien-ready multiplier 1.5->2.0; v13.33: user wordlists merged - English -is/IS-/-ak words added unconditionally, borrowed/name AK words as name-pool entries, Spanish -is/IS-/AK- words under es/pt only (validator language-scoped); v13.32: always-aggressive directive - spam/impossible/leaf-denial terms lifted out of trap/safe gating in both scorers (still gate-filtered, so pressure is free), struggling trap-halving removed, and the full Spanish -ez vocabulary merged under es/pt locale (accent-stripped; ez-ending spam ammunition + ez-starting prompt answers); v13.31: aggression restored - heartsLost/match counters now reset on table change (stale carried heartsLost=4 had safe mode stuck on forever, feeding easy endings), struggling halves trap instead of disabling it, Alien cooldown floor raised, and Dict.killerWord plays zero-continuation handovers over proven-first when a gated-safe candidate exists; v13.30: long-word timing floors - word-speed factor clamped to [0.90,1.25] and tempo floored at 0.88 for 10+ letter words, hurry mode keeps a >=110ms mean floor on long words instead of collapsing toward 50ms gaps, and the global key floor rises 0.065->0.075; v13.29: ais-spam - Spanish/Portuguese -ais verb forms merged under the matching locale (accent-stripped) and ais added as a manual spam floor (ais continuations in English are basically aisle/aisles only); v13.28: is-spam manual floor added to Spam.Manual (words ending -is handed back repeatedly exhaust the small is-continuation pool over a match; proven/gated words only, same free-pressure mechanics as ak spam); v13.27: speed-of-win - longest-word handovers maximised (length bonuses strengthened in phases and proven scoring, DeadEnd kill bonus and Spam bonus raised, HardWeight up), Alien cooldown tracking (Extend fires observed on opponent turns; kill terms scale x1.5 when ready, x0.4 while cooling down); v13.26: cross-locale Bad sharing for ENABLE words - English ENABLE rejects (akela class) carry into es/pt pools so they are not re-learned for a heart; Spanish-only rejects (yeso class, not in ENABLE) are not shared and stay playable under es/pt; v13.25: leaf-denial vs healing victims - when the next player has Lily, words are bonused by Dict.leafDenial (probability the handover they receive has NO 10+ letter continuation, so no leaf can grow and no heal can happen); v13.24: markGood locale relaxation - under es/pt account locale, opponent reveals enter Good again (same validator dictionary scope now); en-us guard unchanged; v13.23: Good-pool purification - opponent-language words (oscillez/onix/yeso class, proved only by es/pt-locale opponents) are purged from Good at load under en-us and filtered out of proven picks at runtime (own foreign record is 0/3, so nothing legit is lost); v13.22: locale-scoped pools - if Roblox account language is es/pt, Bad/Good/foreign-stats use per-locale files and ento foreign words regain full eligibility (the server validator is language-scoped per player; under en-us nothing changes); v13.21: language-scoped acceptance fix - the server validates per-player language (validator getPlayerLanguageId): Spanish/Portuguese words opponents prove (yeso-class) are rejected for this English-locale account (own foreign record 0/3), so ento trusted/bonus eligibility now requires list-plausible or proven words (Enable/Good/pValid>=0.85), foreign gerunds lose preferred tiers everywhere; v13.20: no letter limits - phase length caps raised to 18 with length bonuses instead of penalties (long words hand multi-letter prompts and grow Lily leaves; budget-based maxRem still guards typing time), proven-word scoring now prefers longer words, safe mode no longer caps length, and coin-flip guesses abstain entirely instead of adding a strike on top of the timeout; v13.19: Extraterrestrial kill optimization - when Alien is equipped, words are additionally scored by alienKillScore: the probability-weighted impossibility of the prompt after Extend fires (extensions leaving 1-2 continuations, or a base prompt with none), on top of extension difficulty; v13.18: full win-hardening - Bad now beats Good in pValid and the loader purges Good-intersect-Bad (yeso/yesca-class opponent-language words the server rejects for the user), markGood only accepts my own words or list-plausible words, garbage prompts with no trusted continuations abstain instead of adding a strike on top of the timeout, and last-heart safe mode survives reloads via carried heartsLost; v13.17: qi pool fix - qigong/qis added with frequency priors (the alpha list lacked qigong entirely; the qi turn coin-flipped to qindar among tier-4 equals and lost a heart); v13.16: chat pause - while you are typing in chat (or any non-answer TextBox), the auto-typer waits instead of typing over you, then resumes the same word when you stop; v13.15: deliberate dead-prompt spam - words ending in proven opponent-killer endings (ak/ez/iz/ery/tz/az/ay/eak, data-driven from lifetime opponent fail rates in Opp.stats) get a probability-weighted spam bonus in trap and proven-word scoring, so the script hands the victim those prompts on purpose with safe words; v13.14: win-strategy upgrade - server-proven words are now picked first whenever one fits (trap value only chooses among proven words), the answer TextBox is read directly instead of the laggy key display, unknown/category questions are answered best-effort with gloss-matched category word lists (no Bad-marking on category rejects), and typo-plan chance is cut; v13.12: garbage-retry reverted (ak turn 181 burned three strikes on akc/akh/ako where one guess + timeout costs two), dead guesses now require pValid>=0.35 unless nothing else exists (family-crushed akene/akelas at p=0.21 were being picked), and Merriam-Webster ak words added (akita/akkad/akkadian/akara); v13.11: ez-name pool added (ezio/ezel/ezana/ezelle/ezell/ezekias/ezmeralda merged as name-pool words) - the alpha list has only 8 ez-words and Remaining(ez) reached 1 under ez-prompt spam; v13.10: garbage-prompt damage control from the ez turn (ezan tier-6 guess invalid, script idled, timeout at expiry cost the heart): when every candidate is a coin flip, spend remaining budget on another distinct guess instead of idling into a timeout strike, and prefer name/place words in garbage pools (server accepts names often); v13.9: per-victim weakness learning - the next player's own failed/slow prompts are recorded per foe and fed back into trap scoring via victimExpectedDifficulty, on top of global prompt difficulty; v13.8: Extraterrestrial (Alien) pet mode - when Alien is equipped on my seat and not negated, words are also scored by how hard the one letter Extend adds to the next player's prefix makes their prompt (extension difficulty over all 26 letters, weighted like the game's own choice, cached per turn); v13.7: super-sparse prompt fixes from the sesq turn (two tier-6 rare guesses burned two strikes and a heart): rare-pool unproven picks are one-shot only, 4+ letter prompts always take the proven/dead-guess path, rare pools where every candidate is a coin flip pick the shortest near-best word instead of chasing trap value, and backspace-after-reject now verifies the box is actually empty before a retry types; v13.6: win mode - survival now dominates pressure: proven (Good) words get a large bonus, the validity gate is raised (0.95, survival 0.97), trap/hour weights are cut and late phases favour common/short words, unproven-word penalties are raised, and safe mode also triggers on the last heart; v13.5: -ento/-endo/-ando pressure pool added (words ending ento/endo/ando incl. -iendo gerunds and -mento nouns, flagged in Dict.Ento, merged into the dictionary, trusted-pool eligible with EntoBonus, preferred in dead-prompt guesses; they hand opponents nto/ndo/to prompts); v13.4: mineral/gem/ore vocabulary added to the dictionary (flagged in Dict.Minerals, merged into Valid/Sorted/Count at load, trusted-pool eligible with a small score bonus, preferred in dead-prompt guesses); v13.3: stale Used words no longer carry across matches or lobby reloads (a 242-word stale set was blocking every proven continuation on prompts like ak, so every ak turn became a blind guess and a strike), and dead prompts with no proven word left guess the shortest untried word; v13.2: win-rate fixes - correct answers are now detected via answerReceived (the correct reply carries a message GUID, which had silently killed outcome learning: 0 correct in 84 logged turns), dead prompts (3+ server-rejected words for that prompt) get a proven word or a single guess, retries and rescue guesses are capped so one turn burns at most 2 strikes, backspace-after-reject no longer assumes an empty box, and after 2 misses in a match the script stops trapping and plays safe short words; v13.1: typing speed lowered to 85 WPM (0.141 s per key) and rare prompts no longer get a 0.8x typing speedup; v13.0: the game now starts the answer box empty and shows the prompt above it, so the whole word is typed instead of only the letters after the prefix (the old build pre-filled the prefix); v12.9: rescue ladder searches every unused list word with relaxed limits, then SOWPODS-only words, before frequency tokens; tier statistics ignore words outside the lists; v12.8: Hint pet reader, hinted word starts get a score bonus; v12.7: TZ spam, proven tz-ending words take top priority from turn 1; v12.6: Hydra trigger model learned from the logged Duplicate turns (fires depended on the raw dictionary word count: fired at 13-60, not at 0-7), answers weighed over all dictionary words, doubled-consonant -es forms; v12.5: Hydra answer-mass model: plain forms (plural, -ed, -ing, -er, -ly) of a Duplicate word count as the cheap answers, Hydra now picks words whose remaining answers are the least findable; v12.4: server-aware handover model: how often the server hands out a 2 or 3 letter ending depends on how many words start with it (learned from the handover log, held-out log-likelihood -0.958 -> -0.788), hard-ending watchlist in the log; v12.3: length-aware 1/2/3-letter handover model seeded from the handover log (trap and dead-end scoring depend on word length), press mode against flawless fast opponents, dirty-phase words up to 14 letters; v12.2: global validity gate 0.90 (measured in two matches: validity >= 0.95 was accepted 100 of 101 times, below 0.80 only 8 of 17), 3-letter tokens outside the word list no longer picked, no Duplicate planning when my seat has no pet; v12.1: human-paced typing with a real per-key floor and no pile-up on it, think/submit/typo-notice times at human pace, 2-letter tokens outside the word list no longer picked as careful retries, last-heart validity gate; v12.0: Lily heal mode: 10+ letter words while a heart is lost; v11.1: opponent answer-time learning, handover log; v11.0: dead-prompt rescue, dead-end hunter, next-player pressure, learn from every handover, anti-AFK, Z pressure, opponent learning, latency-proof typing; v9.1 base: phases, Hydra-aware, rare-prompt mode, ENABLE-backed validity, live-pool trap, faster typing, careful retries, name pool, calibrated word validity, rejected-word families)
     GameId 10189903609.  Drives the game's own client events (the same path the
     on-screen keys use): tryKeystroke / tryAnswer / chooseLetter.
     Toggle: F6.   Stop: getgenv().FTW_AutoType.Destroy()
@@ -31,6 +31,11 @@ if genv.FTW_AutoType then
         carried.heartsLost = prev.State and prev.State.heartsLost
         carried.lastFireTurn = prev.Hydra and prev.Hydra.lastFireTurn
         carried.gap = prev.Hydra and prev.Hydra.gap
+        carried.phase = prev.Hydra and prev.Hydra.phase
+        carried.rimeStacks = prev.State and prev.State.rimeStacks
+        carried.alienOppTurns = prev.State and prev.State.alienOppTurns
+        carried.alienLastFireOpp = prev.State and prev.State.alienLastFireOpp
+        carried.alienPhase = prev.State and prev.State.alienPhase
     end)
     if prev.Destroy then pcall(prev.Destroy) end
 end
@@ -46,7 +51,7 @@ local CONFIG = {
     -- last 2 letters (13%) or last 3 letters (2%) of the previous word.
     SuffixWeights = {0.85, 0.13, 0.02},
     HardWeight = 1.5,              -- v13.27: was 1.2 (v13.6: 2.0); proven-first + gate carry the safety, trap ranking can be hotter
-    GoodBonus = 5.0,              -- v13.6: was 1.2; server-proven words dominate scoring (a strike costs far more than a trap gains)
+    GoodBonus = 1.5,              -- v13.72: was 5.0 (v13.6: 1.2) - the 0.95 gate already enforces validity for every pick, so proven words no longer bury trap endings (gold/diamond plain picks); still a real preference among safe words
     TrustedRank = 18000,          -- ranked within this count, or proven valid by the server earlier: safe to play
     ShortWordRank = 9000,         -- words of 5 letters or fewer are often names or slang, so they need this rank unless proven
     FallbackRank = 90000,         -- only used when no trusted word fits the prompt; most frequent word wins, no trap
@@ -98,10 +103,10 @@ local CONFIG = {
     -- Word length and aggression grow with the number of MY turns in the current match (reset when a match ends).
     -- Length caps are hard limits for the pick; they widen only when no candidate fits the prompt.
     Phases = {
-        {name = "opening", from = 1, maxLen = 10, trap = 0.45, rankWeight = 0.70, lenSoft = 7, lenPenalty = 0.20, noise = 0.9, pick = {1.0, 1.0}},   -- v13.52: opening aggression (was maxLen 8/trap 0.25 - too timid to probe or hand 2-3 letter endings early)
-        {name = "build",   from = 3, maxLen = 11, trap = 0.65, rankWeight = 0.50, lenSoft = 8, lenPenalty = -0.05, noise = 0.7, pick = {0.7, 0.9}},   -- v13.52: was trap 0.60
-        {name = "squeeze", from = 5, maxLen = 14, trap = 0.80, rankWeight = 0.35, lenSoft = 8, lenPenalty = -0.25, noise = 0.5, pick = {0.6, 0.85}},
-        {name = "dirty",   from = 7, maxLen = 18, trap = 1.10, rankWeight = 0.40, lenSoft = 9, lenPenalty = -0.35, noise = 0.35, pick = {0.85, 0.97}},
+        {name = "opening", from = 1, maxLen = 10, trap = 0.85, rankWeight = 0.25, lenSoft = 7, lenPenalty = 0.20, noise = 0.9, pick = {1.0, 1.0}},   -- v13.72: max aggression from turn 1 (was trap 0.45/rankWeight 0.70 - frequency crushed difficulty, gold-class picks)
+        {name = "build",   from = 3, maxLen = 11, trap = 0.95, rankWeight = 0.20, lenSoft = 8, lenPenalty = -0.05, noise = 0.7, pick = {0.85, 0.97}},   -- v13.72: was trap 0.65/rankWeight 0.50
+        {name = "squeeze", from = 5, maxLen = 14, trap = 1.15, rankWeight = 0.15, lenSoft = 8, lenPenalty = -0.25, noise = 0.5, pick = {0.8, 0.95}},   -- v13.72: was trap 0.80/rankWeight 0.35
+        {name = "dirty",   from = 7, maxLen = 18, trap = 1.45, rankWeight = 0.18, lenSoft = 9, lenPenalty = -0.35, noise = 0.35, pick = {0.92, 0.99}},   -- v13.72: was trap 1.10/rankWeight 0.40
     },
 
     -- Hydra pet, ability "Duplicate": every 5 turns the whole word becomes the opponent's prefix.
@@ -116,6 +121,7 @@ local CONFIG = {
         EligibleBonus = 1.0,
         IneligiblePenalty = 2.0,
         TopN = 300,               -- how many top candidates get a continuation count
+        SafeEnabled = true, SafeBonus = 10.0, InflectedBonus = 1.5,   -- v13.88: cross-locale safety rule (HYDRA_PETS analysis): word safe iff an available language list has >=5 continuations, none shorter than word+5 (veto). Bonus added to Duplicate gain when predicted ready; see HydraTrig.safePrefix. v13.88b: raised 6->10 (user wants maximal Duplicate trapping; bounded-trap set 5-9 in both lists measured empty, per-locale trap words ride this bonus). v13.89b: InflectedBonus for already-inflected plays (expansions not expansion - denies the copycat reply)
         -- v12.5: after Duplicate fires the opponent answers with any unused word that starts with my word. Plain forms of it
         -- (plural, -ed, -ing, -er, -ly ...) are the cheapest answers, so they weigh more than other continuations.
         -- Server eligibility is not touched. UNCALIBRATED weights: nobody has measured how opponents answer whole-word prompts.
@@ -143,8 +149,9 @@ local CONFIG = {
     MineralBonus = 0.5,             -- v13.4: score bonus for mineral/gem/ore words (Dict.Minerals, merged in loadDictionary)
     EntoBonus = 0.7,                -- v13.5: score bonus for -ento/-endo/-ando pressure words (Dict.Ento); they hand the next player nto/ndo/to prompts
     Alien = {Enabled = true, Bonus = 1.5, KillBonus = 16},   -- v13.8/v13.19: Extraterrestrial (Alien) pet, Extend ability: every ~3 rounds it adds a letter to the NEXT player's prefix at AnswerBegan, weighted toward their rarer continuations. Bonus scales expected difficulty of the extended prompt (alienExtDifficulty); KillBonus scales P(extension leaves <=2 continuations) (Dict.alienKillScore)
+    Rime = {Enabled = true, StackBonus = 8.0, BuildImpossibleWeight = 12.0, ThirdBonus = 6.0, ThirdHardWeight = 3.0, ImpossibleWeight = 60.0},   -- v13.95/v13.96(maximized): Rime pet "Shadow" (abilityCollection.rime): a correct word ending -x/-ly/-ing/-mn gains a stack; at 3 stacks the NEXT player's round loses 6s (TimeModifier Round=1 Add=-6 at EndRound). Building stacks pay StackBonus + BuildImpossibleWeight*impossibleScore; the triggering (3rd) stack pays ThirdBonus + ThirdHardWeight*(handover difficulty margin) + ImpossibleWeight*impossibleScore so the steal lands on a dead-end handover whenever one exists in the gated pool. See Dict.rimeBonus/LilyApi.RimeCheck
     Victim = {Enabled = true, WeakWeight = 1.5, FailWeight = 2.0, SlowRatio = 1.25},   -- v13.9: per-victim prompt weaknesses (the player after me: fails add FailWeight, slow-vs-own-baseline answers add up to 1) scale trap scoring via victimExpectedDifficulty
-    Spam = {Enabled = true, Bonus = 20, DeadBonus = 8, Manual = {ak = 0.60, ez = 0.50, eak = 0.30, is = 0.30, iss = 0.25, ais = 0.40, ery = 0.90, ary = 0.75, iz = 0.60, tz = 0.40, az = 0.25, ay = 0.28, fd = 0.90, cg = 0.90, gs = 0.85, rd = 0.85, dz = 0.85, sz = 0.85, vz = 0.85, lk = 0.80, lm = 0.80, wn = 0.80, ws = 0.80, nf = 0.80, nv = 0.80, vt = 0.80, vp = 0.85, ck = 0.85, lf = 0.75, rk = 0.75, ff = 0.80, nd = 0.80, rb = 0.80, rv = 0.80, wk = 0.80, ns = 0.75, bd = 0.65, bg = 0.70, bm = 0.70, bda = 0.80, aii = 0.80, aqi = 0.80, bka = 0.80, azz = 0.80, bts = 0.80, aow = 0.80, ays = 0.75, bby = 0.70, bbi = 0.70, ia = 0.80, eft = 0.75, ft = 0.85, ng = 0.85, hd = 0.85, sd = 0.80, bs = 0.85, nk = 0.85, nz = 0.85, rp = 0.85, ie = 0.85, ue = 0.85, wt = 0.85, nh = 0.85, hl = 0.85, dm = 0.85, fc = 0.85, mb = 0.80, hm = 0.80, yp = 0.80, wp = 0.80, ll = 0.85, ndo = 0.90, nte = 0.85, ida = 0.80, ion = 0.70, ais = 0.70, dad = 0.70, ura = 0.65}},   -- v13.15/v13.27/v13.28/v13.29/v13.34/v13.39: deliberate dead-prompt spam at the victim (see spamBonus); floors from losses to ak/ez/is/ais spam + lifetime opponent kill rates (ery 5/6, iz 6/8, ary 2/2, tz 4/9, az 2/7, ay 12/43) + v13.39 mined zero/near-zero-continuation endings over the full 368k dictionary (fd/cg/dz/sz/vz have NO continuations at all; gs/rd/lk/lm/wn/ws/lf/rk/nf/nv/vt/vp/bg/bm none either - e.g. stripings, aboard, himself, beanstalk; ck/ff/nd/ns/rb/rv/wk have 1-4; dead 3-letter: lambda, hawaii, iraqi, babka, pizzazz, redoubts, miaow; DeadBonus=8 scores floors>=0.70 with zero remaining continuations by raw handover weights, bypassing CountModel x0.03 suppression; v13.40 ia=0.60 offense floor: only 13 ENABLE ia-starters exist, all obscure)
+    Spam = {Enabled = true, Bonus = 20, DeadBonus = 8, Manual = {ak = 0.60, ez = 0.50, eak = 0.30, is = 0.30, iss = 0.25, ais = 0.40, ery = 0.90, ary = 0.75, iz = 0.60, tz = 0.40, az = 0.25, ay = 0.28, exy = 0.85, ory = 0.85, nly = 0.85, dd=0.85, fs=0.85, gg=0.85, gm=0.85, hs=0.80, ht=0.85, ii=0.80, ks=0.80, ld=0.85, lp=0.85, ls=0.85, lt=0.85, nc=0.85, nn=0.85, nt=0.85, nx=0.88, rf=0.80, rg=0.80, rl=0.85, rm=0.85, rn=0.85, rr=0.85, rs=0.85, rt=0.80, tt=0.85, uo=0.88, uy=0.85, vy=0.80, wd=0.85, xt=0.88, yl=0.85, ym=0.85, yn=0.85, yr=0.85, ys=0.85, yx=0.88, zz=0.88, ahs=0.85, ats=0.85, bly=0.85, cks=0.88, cky=0.88, cta=0.88, cto=0.85, cts=0.85, dge=0.88, dle=0.88, dly=0.88, eae=0.88, eck=0.85, eds=0.85, eed=0.88, een=0.85, ees=0.85, ejo=0.85, esa=0.85, ets=0.88, eys=0.85, eza=0.85, ffs=0.88, ght=0.88, gic=0.88, hly=0.88, hts=0.85, iad=0.88, ial=0.88, ias=0.88, ics=0.88, ids=0.85, ied=0.88, ien=0.88, ier=0.85, ies=0.85, ify=0.88, igo=0.85, ils=0.88, ios=0.85, ird=0.88, ity=0.85, ium=0.88, ius=0.88, iva=0.85, ize=0.88, lds=0.88, lls=0.88, lly=0.85, lty=0.88, lve=0.88, mba=0.80, mbo=0.85, nca=0.88, nce=0.88, nch=0.88, nco=0.85, ncy=0.88, nda=0.88, nde=0.88, ndi=0.88, nds=0.88, ney=0.85, nge=0.88, ngo=0.85, ngs=0.88, nks=0.88, nny=0.88, nse=0.85, nta=0.88, nto=0.88, nts=0.88, nty=0.88, nza=0.88, ods=0.85, ogo=0.85, ogy=0.85, oic=0.85, ols=0.85, oms=0.85, omy=0.88, ong=0.85, ood=0.85, oon=0.85, opy=0.88, ots=0.88, rca=0.88, rce=0.88, rch=0.85, rda=0.88, rde=0.88, rdo=0.88, rds=0.88, rge=0.85, rks=0.88, rly=0.85, rma=0.88, rme=0.88, rms=0.85, rna=0.88, rne=0.88, rno=0.88, rns=0.88, rra=0.88, rre=0.88, rro=0.88, rry=0.88, rse=0.88, rta=0.88, rte=0.85, rth=0.88, rto=0.88, rts=0.88, sms=0.88, sse=0.85, sts=0.88, ths=0.85, tle=0.88, tly=0.88, tta=0.88, tte=0.88, tty=0.85, ual=0.85, uan=0.85, uar=0.85, uas=0.88, uck=0.85, uco=0.88, ude=0.85, uea=0.88, ued=0.88, uee=0.88, uen=0.88, ueo=0.88, ues=0.85, uia=0.88, uis=0.88, ume=0.80, ums=0.85, uts=0.85, xed=0.85, xes=0.88, xis=0.85, yle=0.85, yos=0.85, ype=0.85, yte=0.88, zca=0.88, zco=0.88, fd = 0.90, cg = 0.90, gs = 0.85, rd = 0.85, dz = 0.85, sz = 0.85, vz = 0.85, lk = 0.80, lm = 0.80, wn = 0.80, ws = 0.80, nf = 0.80, nv = 0.80, vt = 0.80, vp = 0.85, ck = 0.85, lf = 0.75, rk = 0.75, ff = 0.80, nd = 0.80, rb = 0.80, rv = 0.80, wk = 0.80, ns = 0.75, bd = 0.65, bg = 0.70, bm = 0.70, bda = 0.80, aii = 0.80, aqi = 0.80, bka = 0.80, azz = 0.80, bts = 0.80, aow = 0.80, ays = 0.75, bby = 0.70, bbi = 0.70, ix = 0.90, ia = 0.80, eft = 0.75, ft = 0.85, ng = 0.85, hd = 0.85, sd = 0.80, bs = 0.85, nk = 0.85, nz = 0.85, rp = 0.85, ie = 0.85, ue = 0.85, wt = 0.85, nh = 0.85, hl = 0.85, dm = 0.85, fc = 0.85, mb = 0.80, hm = 0.80, yp = 0.80, wp = 0.80, ll = 0.85, ndo = 0.90, nte = 0.85, ida = 0.80, ion = 0.70, ais = 0.70, dad = 0.70, ura = 0.65}},   -- v13.15/v13.27/v13.28/v13.29/v13.34/v13.39: deliberate dead-prompt spam at the victim (see spamBonus); floors from losses to ak/ez/is/ais spam + lifetime opponent kill rates (ery 5/6, iz 6/8, ary 2/2, tz 4/9, az 2/7, ay 12/43) + v13.39 mined zero/near-zero-continuation endings over the full 368k dictionary (fd/cg/dz/sz/vz have NO continuations at all; gs/rd/lk/lm/wn/ws/lf/rk/nf/nv/vt/vp/bg/bm none either - e.g. stripings, aboard, himself, beanstalk; ck/ff/nd/ns/rb/rv/wk have 1-4; dead 3-letter: lambda, hawaii, iraqi, babka, pizzazz, redoubts, miaow; DeadBonus=8 scores floors>=0.70 with zero remaining continuations by raw handover weights, bypassing CountModel x0.03 suppression; v13.40 ia=0.60 offense floor: only 13 ENABLE ia-starters exist, all obscure)
     ShieldDragon = {Enabled = true, RechargeRounds = 8, BurstWindow = 6},   -- v13.59: HeartDragon shield tracking (behavioral: pop = fail at/past heart threshold with no heart drop; recharge/window are estimates, config not located client-side)
     IndoTrap = {Enabled = true, NgBonus = 6, XPenalty = 6},   -- v13.49: vs flagged Indonesian victims (Dict.Indo): prefer -ng endings, suppress x endings (user directive)
     LilyDenial = {Enabled = true, Bonus = 6},   -- v13.25: when the victim has Lily, bonus for words whose likely handovers have NO 10+ letter continuation (leaf denial: no leaf, no heal) - see Dict.leafDenial; MaxLen1/MaxLen2 precomputed in loadDictionary
@@ -398,6 +405,7 @@ local CONFIG = {
         TrapWeight = 0.5,             -- how much of the normal "hard ending for the next player" score the Lily pick keeps
         Noise = 0.3,
     },
+    TranslateEN = {Enabled = true},   -- v13.90f: GuiTranslator (below) renders Spanish UI text in English: built-in ES->EN phrase dict + cached MyMemory fallback for other Spanish-looking labels
     InFlightWait = 1.2,                        -- v10: longest wait for unanswered keystrokes before pressing Enter
     Debug = true,
 }
@@ -441,13 +449,13 @@ local KEY_NEIGHBORS = {
 }
 
 ------------------------------------------------------------------ state
-local State = {session = 0, pending = nil, lastMine = nil, matchTurns = carried.matchTurns or 0, lastRoundClock = nil, matchMisses = 0, heartsLost = carried.heartsLost or 0}
+local State = {session = 0, pending = nil, lastMine = nil, matchTurns = carried.matchTurns or 0, lastRoundClock = nil, matchMisses = 0, heartsLost = carried.heartsLost or 0, rimeStacks = carried.rimeStacks or 0, alienOppTurns = carried.alienOppTurns or 0, alienLastFireOpp = carried.alienLastFireOpp, alienPhase = carried.alienPhase}
 local Stats = {turns = 0, correct = 0, rejected = 0, noWord = 0, aborted = 0, typos = 0, replaced = 0, shifted = 0, lastResort = 0}
 local Dict = {Ready = false, Sorted = {}, Valid = {}, Rank = {}, Count = {}, Common = {}, FallbackDifficulty = -8}
 -- Observed: "marx" and "nix" both got the replacement prompt "s" instead of "x".
 local PromptStats = {accepted = {}, fallback = {x = 2}}
 local Used, Bad, Good = {}, {}, {}
-local Hydra = {fires = 0, lastFireTurn = carried.lastFireTurn, gap = carried.gap}
+local Hydra = {fires = 0, lastFireTurn = carried.lastFireTurn, gap = carried.gap, phase = carried.phase}
 local Net = {gen = 0, inflight = 0, rtt = nil, keys = 0, errors = 0, stamps = {}}
 local Opp = {stats = {}, records = {}, turns = 0, fails = 0, dirty = false}
 local Lat = {stats = {}, n = 0, dirty = false}
@@ -459,6 +467,7 @@ local HANDOVER_PRIOR = {CONFIG.SuffixWeights[1], CONFIG.SuffixWeights[2], CONFIG
 Used = carried.Used
 local ContCache = {}
 local UsedTally = {total = {}, common = {}}   -- per prefix: how many valid words this match already used
+-- v13.80: BadTally lives on Dict (main-chunk 200-local limit - no new top-level locals)
 local Conns = {}
 local LogBuf = {}
 local destroyed = false
@@ -874,6 +883,18 @@ local function refreshUsedTally()
     if Dict.Ready then Dict.FallbackDifficulty = rawDifficulty("s") end
 end
 
+-- v13.80: recount lifetime-Bad words per 1/2/3 letter prefix. Called once per turn next to refreshUsedTally. Method on Dict (main-chunk local limit).
+function Dict.refreshBadTally()
+    local tot = {}
+    for w in pairs(Bad) do
+        for k = 1, 3 do
+            if #w >= k then local p = w:sub(1, k); tot[p] = (tot[p] or 0) + 1 end
+        end
+    end
+    Dict.BadTally = Dict.BadTally or {}
+    Dict.BadTally.total = tot
+end
+
 local function isRarePrompt(prefix)
     if Dict.VCount then
         return (Dict.VCount[prefix] or 0) < CONFIG.RarePromptCount * (Dict.VScale or 0.5)
@@ -882,22 +903,21 @@ local function isRarePrompt(prefix)
 end
 
 -- v13.2: a prompt is burned when the server has already rejected 3+ words starting with it (the iso/ak/ny/x clusters in the Bad file). On a burned prompt only a server-proven (Good) word is played if one is unused; otherwise a single guess. Feeding fresh obscure words into it turn after turn just fills the strike bar. Methods on Dict because this chunk is near the 200 local limit.
-function Dict.promptIsDead(prefix)
+function Dict.promptIsDead(prefix) -- v13.74: dead only when most of the pool is burned (1-letter prefixes like i have thousands of words; 3 lifetime rejects proved nothing - illite turn autopsy)
     if type(prefix) ~= "string" or prefix == "" then return false end
     local plen, bads = #prefix, 0
     for w in pairs(Bad) do
-        if w:sub(1, plen) == prefix then
-            bads += 1
-            if bads >= 3 then return true end
-        end
+        if w:sub(1, plen) == prefix then bads += 1 end
     end
-    return false
+    if bads < 3 then return false end
+    local total = (Dict.VCount and Dict.VCount[prefix]) or Dict.Count[prefix] or 0
+    return total == 0 or bads * 2 >= total
 end
 
 function Dict.bestGoodContinuation(prefix)
     local best, plen = nil, #prefix
     for w in pairs(Good) do
-        if w:sub(1, plen) == prefix and #w > plen and not Used[w] and not Bad[w] then
+        if w:sub(1, plen) == prefix and w:find("^[a-z]+$") and #w > plen and not Used[w] and not Bad[w] then -- v13.73: untypeable-char guard
             if not best or #w < #best then best = w end
         end
     end
@@ -916,12 +936,13 @@ function Dict.deadGuessContinuation(prefix)
     end
     -- v13.12: prefer by (pValid>=0.35 first, then tier, then shortest). Tier: 0 mineral/ento+ENABLE, 1 ENABLE, 2 mineral/ento or freq-ranked name, 3 any. Family-crushed known-bad variants (akene/akelas at p=0.21) only play when nothing else exists. v13.47: within tier 3 prefer HIGHEST pValid instead of shortest - shortest-in-tier3 is dwyl debris (the ku death: after the real ku pool burned in a 6p dirty table, shortest tier-3 guess was the 3-letter 'kue' p=0.54 over longer p~0.7 candidates; tiers 0-2 keep shortest, they are curated pools).
     local best, bestTier, bestAny, bestAnyTier, bestPw = nil, 99, nil, 99, 0
+    local bestCommon, bestCommonPw, bestCommonRank, bestIsCommon = nil, 0, 999999, false   -- v13.93: highest-validity Enable/LocSet/Good candidate by (pw, then lowest freq rank)
     local i, total = lo, #sorted
     while i <= total do
         local w = sorted[i]
         if w:sub(1, plen) ~= prefix then break end
         if #w > plen and not Used[w] and not Bad[w] then
-            local en = (Dict.Enable and Dict.Enable[w] == true) or ((State.locale == "es" or State.locale == "pt") and Dict.LocSet and Dict.LocSet[w] == true)   -- v13.69: locale-pool words are tier-1 equivalents under es/pt (EN Enable distrusted there)
+            local en = (((State.locale == "es" or State.locale == "pt") and Dict.LocSet and Dict.LocSet[w] == true) or ((State.locale ~= "es" and State.locale ~= "pt") and Dict.Enable and Dict.Enable[w] == true))   -- v13.69/v13.74: locale-exclusive trust (EN Enable no longer tier-0/1 under es/pt - illite autopsy: EN mineral tier0 beat Spanish LocSet tier1)
             local mi = (Dict.Minerals and Dict.Minerals[w]) or (Dict.Ento and Dict.Ento[w] and (Good[w] or (Dict.Enable and Dict.Enable[w]) or pValid(w) >= 0.85 or State.locale == "es" or State.locale == "pt"))   -- v13.21/v13.22: foreign ento words regain preferred tiers under es/pt locale
             local nm = Dict.Name and Dict.Name[w] and Dict.Raw and Dict.Raw[w] and Dict.Raw[w] <= 120000
             local tier = mi and (en and 0 or 2) or (en and 1 or 3)
@@ -930,12 +951,19 @@ function Dict.deadGuessContinuation(prefix)
                 bestAny, bestAnyTier = w, tier
             end
             local pw = pValid(w)
-            if pw >= 0.35 and (not best or tier < bestTier or (tier == bestTier and ((tier < 3 and #w < #best) or (tier >= 3 and pw > bestPw)))) then   -- v13.47: tier>=3 tiebreak by validity, not brevity
-                best, bestTier, bestPw = w, tier, pw
+            local isCommon = Good[w] or (Dict.Enable and Dict.Enable[w] == true) or (Dict.LocSet and Dict.LocSet[w] == true)   -- v13.93
+            if isCommon and pw >= 0.35 then
+                local r = (Dict.Rank and Dict.Rank[w]) or 999999
+                if not bestCommon or pw > bestCommonPw or (pw == bestCommonPw and r < bestCommonRank) then bestCommon, bestCommonPw, bestCommonRank = w, pw, r end
+            end
+            if pw >= 0.35 and (not best or tier < bestTier or (tier == bestTier and ((tier < 3 and (#w < #best or (#w == #best and pw > bestPw))) or (tier >= 3 and pw > bestPw)))) then   -- v13.47: tier>=3 tiebreak by validity, not brevity. v13.90e: tier<3 equal-length tiebreak by validity too (meta autopsy: 5-letter tier1 'metad' p=0.91 alphabetical-first beat 'metal' p=0.98/'metas' p=0.995 and got rejected; user salvaged manually)
+                best, bestTier, bestPw, bestIsCommon = w, tier, pw, isCommon and true or false
             end
         end
         i += 1
     end
+    -- v13.93 (under autopsy: obscure Ento tier2 'unders' p=0.63 shortest beat common Enable words p=0.70, rejected, user salvaged manually): a common-pool word with >= validity displaces a non-common best below 0.9
+    if best and bestCommon and bestCommon ~= best and bestPw < 0.9 and not bestIsCommon and bestCommonPw >= bestPw - 0.001 then return bestCommon end
     if best or bestAny then return best or bestAny end
     -- v13.35: no dictionary continuation exists at all (the leta case): synthesize the likeliest one-letter extension by pValid (letal-style) instead of returning nil/prompt-itself. One shot only - the caller tags dead-prompt picks as guessPick.
     local sb, sp = nil, -1
@@ -1810,8 +1838,9 @@ local function loadDictionary()
             if addWord(w, true) then addedNm += 1 end
         end
         if State.locale == "es" or State.locale == "pt" then
-            for w in ("analisis apocalipsis arcoiris enfasis extasis hipotesis metamorfosis paralisis sintesis tesis dosis dialisis psoriasis amigdalitis bronquitis dermatitis hepatitis meningitis osteoporosis isabel isabela isabelico isagoge isalobara isatis isba iscariote isidro isidoro isleta islamico islamismo islamista isla islas isleno ismael isobara isobarico isomero isomeria isometrico isomorfo isomorfismo isotopo isotopico isotermia isotermico isotonia isotonico isquemia isquemico istmo ismeno akelarre akinesia"):gmatch("%a+") do
-                if addWord(w, true) then addedEs += 1; Dict.LocSet = Dict.LocSet or {}; Dict.LocSet[w] = true end   -- v13.67 LocSet
+            for w in ("analisis apocalipsis arcoiris enfasis extasis hipotesis metamorfosis paralisis sintesis tesis dosis dialisis psoriasis amigdalitis bronquitis dermatitis hepatitis meningitis osteoporosis isabel isabela isabelico isagoge isalobara isatis isba iscariote isidro isidoro isleta islamico islamismo islamista isla islas isleno ismael isobara isobarico isomero isomeria isometrico isomorfo isomorfismo isotopo isotopico isotermia isotermico isotonia isotonico isquemia isquemico istmo ismeno akelarre akinesia ixora kermes keratina kebab kendo kayak anorak"):gmatch("%a+") do -- v13.77: ixora (real Spanish common noun; ix pool otherwise EN-capped - ixil autopsy). v13.78: kermes/keratina/kebab/kendo (real Spanish ke- words; ke pool was LocSet-empty so EN kensington/keyway won fallback and struck - ke autopsy). v13.87: kayak/anorak (Spanish loanwords; ak-ending trap pair was EN-capped below gate)
+                if addWord(w, true) then addedEs += 1 end
+                Dict.LocSet = Dict.LocSet or {}; Dict.LocSet[w] = true -- v13.81: mark even when already Valid (ixora/kendo class: EN-listed Spanish words skipped by addWord's already-valid short-circuit never got LocSet)
             end
         end
         log("user wordlists: +%d English, +%d names, +%d Spanish words added (locale %s)", addedEn, addedNm, addedEs, tostring(State.locale))
@@ -1907,6 +1936,14 @@ local function loadDictionary()
                     end
                 end
         end
+    end
+
+    do -- v13.73: drop non-[a-z] words (niáez-class es-index survivors: ñ/accents the answer box cannot type -> garbage submissions)
+        local cleanS, droppedS = {}, 0
+        for _, w in ipairs(sorted) do
+            if w:find("^[a-z]+$") then cleanS[#cleanS + 1] = w else droppedS += 1 end
+        end
+        if droppedS > 0 then sorted = cleanS; log("dropped %d non a-z dictionary words (untypeable chars)", droppedS) end
     end
 
     Dict.Sorted = sorted   -- v13.66 BUGFIX: Roman (1837) and hole-fill (1889) merges rebind the local `sorted` var; Dict.Sorted still pointed at the pre-merge array, hiding Roman numerals + hole-fill words from pickWord/deadGuess/killerWord (Dict.Sorted readers)
@@ -2252,9 +2289,17 @@ local function remainingFor(s)
     return math.max(staticCount(s) - used, 0)
 end
 
+-- v13.80: remaining minus lifetime-Bad (server-rejected words cannot save the opponent). Trap scoring only (impossibleScore/spamBonus/alienExt); the global difficulty models keep using remainingFor as tuned. Method on Dict (main-chunk local limit).
+function Dict.aliveEst(s)
+    local rem = remainingFor(s)
+    if #s <= 3 and Dict.BadTally then rem -= (Dict.BadTally.total[s] or 0) end
+    return math.max(rem, 0)
+end
+
 -- v13.8: Extraterrestrial (Alien) pet, Extend ability (abilityCollection.alien): on a non-owner's AnswerBegan, every ~3 rounds, the current prefix gains one letter chosen with weight = selectionChance(prefix+letter) * (1 + (1-chance)*0.35). When that pet is mine, the prefix it extends is the ending my word hands over - so score words by the expected difficulty of the EXTENDED next prompt, not just the base ending.
+-- v13.97: opponent-locale-aware extension remaining/difficulty live on Dict (Dict.extRemFor/extDifficultyFor, assigned after HydraTrig exists, below) - no new chunk locals (200-limit)
 local function extRemaining(p2)
-    if #p2 <= 3 then return remainingFor(p2) end
+    if #p2 <= 3 then return Dict.aliveEst(p2) end -- v13.80: Bad-aware (Alien extension modeling)
     local sorted = Dict.Sorted
     if not sorted then return 0 end
     local n = 0
@@ -2266,6 +2311,16 @@ local function extRemaining(p2)
         i += 1
     end
     return n
+end
+
+-- v13.97: will Extend be eligible on the opponent's NEXT AnswerBegan (the one right after my word)?
+-- RotationCooldown=3 over opponent AnswerBegans: once a fire is observed, its opponent-turn index
+-- fixes the phase residue (fires always land on the same residue; a skipped cycle preserves it).
+-- Falls back to elapsed>=3 from the last observed fire; nil = never observed (unknown).
+function Dict.alienReadyNext()
+    if State.alienPhase ~= nil then return ((State.alienOppTurns or 0) + 1) % 3 == State.alienPhase end
+    if State.alienLastFireOpp then return (State.alienOppTurns or 0) + 1 - State.alienLastFireOpp >= 3 end
+    return nil
 end
 
 local function alienExtDifficulty(w)
@@ -2280,7 +2335,7 @@ local function alienExtDifficulty(w)
             if d == nil then
                 local opts, tot = {}, 0
                 for c in ("abcdefghijklmnopqrstuvwxyz"):gmatch(".") do
-                    local rem = extRemaining(base .. c)
+                    local rem = (Dict.extRemFor and Dict.extRemFor(base .. c)) or extRemaining(base .. c)   -- v13.97: opponent-locale remaining when inferred
                     if rem > 0 then
                         opts[#opts + 1] = {p = base .. c, rem = rem}
                         tot += rem
@@ -2293,7 +2348,7 @@ local function alienExtDifficulty(w)
                     for _, o in ipairs(opts) do
                         local share = o.rem / tot
                         local wt = share * (1 + (1 - share) * 0.35)
-                        dsum += wt * promptDifficulty(o.p)
+                        dsum += wt * (Dict.extDifficultyFor and Dict.extDifficultyFor(o.p) or promptDifficulty(o.p))   -- v13.97: opponent-locale difficulty when inferred
                         wsum += wt
                     end
                     d = wsum > 0 and dsum / wsum or promptDifficulty(base)
@@ -2356,7 +2411,7 @@ function Dict.alienKillScore(w)
             if d == nil then
                 local opts, tot = {}, 0
                 for c in ("abcdefghijklmnopqrstuvwxyz"):gmatch(".") do
-                    local rem = extRemaining(base .. c)
+                    local rem = (Dict.extRemFor and Dict.extRemFor(base .. c)) or extRemaining(base .. c)   -- v13.97: opponent-locale remaining when inferred
                     if rem > 0 then
                         opts[#opts + 1] = rem
                         tot += rem
@@ -2380,6 +2435,43 @@ function Dict.alienKillScore(w)
         end
     end
     return sum
+end
+
+-- v13.95: Rime pet ("Shadow", abilityCollection.rime): correct words ending -x/-ly/-ing/-mn gain
+-- a stack; the 3rd stack fires RimeTimeCut (next round -6s). Suffix check mirrors the game's
+-- hasSuffix (case-insensitive ends-with over {"x","ly","ing","mn"}).
+function Dict.rimeSuffix(w)
+    return w:sub(-1) == "x" or w:sub(-2) == "ly" or w:sub(-3) == "ing" or w:sub(-2) == "mn"
+end
+
+-- Rime score term for candidate w (caller gates on State.rimeOn): v13.96 maximized - building
+-- stacks pay StackBonus plus BuildImpossibleWeight*impossibleScore (bank stacks on suffix words
+-- that themselves threaten dead-end handovers); the triggering 3rd stack pays ThirdBonus plus
+-- difficulty-scaled AND ImpossibleWeight*impossibleScore terms so the 6s steal lands on an
+-- impossible prompt whenever the gated pool has one (victimExpectedDifficulty is negative-more =
+-- harder prompt). Returns 0 for non-suffix words.
+function Dict.rimeBonus(w)
+    local R = CONFIG.Rime
+    if not R or not R.Enabled or not Dict.rimeSuffix(w) then return 0 end
+    local imp = Dict.impossibleScore(w)
+    local stacks = State.rimeStacks or 0
+    if stacks >= 2 then
+        local dif = (CONFIG.Victim and CONFIG.Victim.Enabled) and Dict.victimExpectedDifficulty(w) or expectedDifficulty(w)
+        return R.ThirdBonus - R.ThirdHardWeight * dif + R.ImpossibleWeight * imp
+    end
+    return R.StackBonus + R.BuildImpossibleWeight * imp
+end
+
+-- Track my Rime stacks from accepted answers (script-typed or manual): called once per accepted
+-- word of mine from the answerReceived hook. Resets to 0 when the steal fires.
+function Dict.rimeNote(w)
+    if not State.rimeOn or not Dict.rimeSuffix(w) then return end
+    local stacks = (State.rimeStacks or 0) + 1
+    if stacks >= 3 then
+        stacks = 0
+        log("Rime: 3rd stack on %s - next player loses 6s", w)
+    end
+    State.rimeStacks = stacks
 end
 
 -- How often the server really hands out sparse endings compared with the plain 2 letter weight (learned from every handover).
@@ -2500,7 +2592,12 @@ function HydraTrig.load()
     HydraTrig.dirty = true
 end
 
--- Threshold classifier "fires when raw >= cut": the cut with the fewest errors (ties: the higher, safer cut).
+-- Threshold classifier "fires when raw >= cut". v13.88b: selected by F1 (then fewest errors,
+-- then lowest cut), candidates capped at the max observed fired raw. The old fewest-errors +
+-- higher-cut tie-break degenerated to cut=771 (never-fire) once positives thinned to 8/205:
+-- classify-none tied on errors and won the tie-break, pinning fireP at ~0.03 for every word
+-- and silently disabling Duplicate planning. Live refit: cut 10.5, TP 8/8, F1 0.16 (my-locale
+-- raw is a weak feature vs opponent-locale counts, but planning now works again).
 function HydraTrig.refresh()
     if not HydraTrig.dirty then return end
     HydraTrig.dirty = false
@@ -2511,17 +2608,28 @@ function HydraTrig.refresh()
         if not seen[o.raw] then seen[o.raw] = true; vals[#vals + 1] = o.raw end
     end
     table.sort(vals)
+    local maxFired = nil
+    for _, o in ipairs(obs) do if o.fired then maxFired = math.max(maxFired or 0, o.raw) end end
     local cuts = {vals[1] - 1}
     for i = 1, #vals - 1 do cuts[#cuts + 1] = (vals[i] + vals[i + 1]) / 2 end
     cuts[#cuts + 1] = vals[#vals] + 1
-    local best, bestErr = nil, math.huge
+    local best, bestF1, bestErr, bestTP = nil, -1, math.huge, 0
     for _, c in ipairs(cuts) do
-        local err = 0
-        for _, o in ipairs(obs) do
-            if (o.raw >= c) ~= o.fired then err += 1 end
+        if not maxFired or c <= maxFired then
+            local tp, fp, fn = 0, 0, 0
+            for _, o in ipairs(obs) do
+                local pred = o.raw >= c
+                if pred and o.fired then tp += 1 elseif pred and not o.fired then fp += 1 elseif not pred and o.fired then fn += 1 end
+            end
+            local denom = 2 * tp + fp + fn
+            local f1 = denom > 0 and (2 * tp / denom) or 0
+            local err = fp + fn
+            if f1 > bestF1 or (f1 == bestF1 and (err < bestErr or (err == bestErr and (best == nil or c < best)))) then
+                best, bestF1, bestErr, bestTP = c, f1, err, tp
+            end
         end
-        if err < bestErr or (err == bestErr and c > best) then best, bestErr = c, err end
     end
+    if best == nil then HydraTrig.cut = nil return end
     local lo, hi
     for _, v in ipairs(vals) do
         if v < best and (lo == nil or v > lo) then lo = v end
@@ -2531,12 +2639,26 @@ function HydraTrig.refresh()
     HydraTrig.cut, HydraTrig.lo, HydraTrig.hi = best, lo, hi
     HydraTrig.scale = math.max(CONFIG.Hydra.Trigger.MinScale, width / 3)
     HydraTrig.errors = bestErr
+    HydraTrig.truePos, HydraTrig.f1 = bestTP, bestF1
 end
 
 -- Probability that Duplicate fires on this word when it is ready.
-function HydraTrig.fireP(ci)
+-- v13.89: when the victim's locale is inferred, the count that matters is continuations in
+-- THEIR list (the game fires iff that count exceeds 3 - abilityCollection.hydra), so fireP
+-- uses a logistic centered on 3.5 over the locale count instead of the fitted merged-raw cut.
+function HydraTrig.fireP(ci, w)
     local T = CONFIG.Hydra.Trigger
     if not T.Enabled then return hydraEligible(ci) and 1 or 0 end
+    if w then
+        local lang = HydraTrig.oppLocale()
+        if lang then
+            local cnt = HydraTrig.localeCount(w, lang)
+            if cnt ~= nil then
+                local z = (cnt - 3.5) / 1.2
+                return math.min(T.PMax, math.max(T.PMin, 1 / (1 + math.exp(-z))))
+            end
+        end
+    end
     HydraTrig.refresh()
     if not HydraTrig.cut then return hydraEligible(ci) and 1 or 0 end
     local z = ((ci.raw or 0) - HydraTrig.cut) / HydraTrig.scale
@@ -2546,8 +2668,17 @@ end
 -- Was the ability ready on my turn number `turn`? (script's own cooldown count; unknown pet counts as not ready)
 function HydraTrig.readyAt(turn)
     local H = CONFIG.Hydra
-    if not H.Enabled or not turn or not (State.myPetCount and State.myPetCount > 0) then return false end
+    if not H.Enabled or not turn then return false end
+    if State.hasHydraPet == false then return false end   -- v13.90d: Duplicate planning needs the Hydra pet itself, not just any pet (Lily equipped used to plan fires that can never happen)
+    if State.hasHydraPet == nil and not (State.myPetCount and State.myPetCount > 0) then return false end   -- unknown (no snapshot yet): legacy any-pet fallback
     local every = Hydra.gap and math.min(H.Every, Hydra.gap) or H.Every
+    -- v13.90: server rotation windows are every `every` my-turns at an unknown per-match phase
+    -- (fires observed at turns 2 and 8 in different matches). Once a fire is observed the phase
+    -- (first window turn) is learned and ready means "on a window turn" - qualifying words stop
+    -- being wasted off-window (nova raw86 at turn16 / asia at turn17 never fired: wrong turns).
+    if Hydra.phase then
+        return turn >= Hydra.phase and (turn - Hydra.phase) % every == 0
+    end
     return Hydra.lastFireTurn == nil or turn - Hydra.lastFireTurn >= every
 end
 
@@ -2566,8 +2697,259 @@ end
 
 HydraTrig.load()
 
+-- v13.88: cross-locale Duplicate safety (rule extracted statically from the HYDRA_PETS tool;
+-- note that page also uploads the five lists to an embedded Discord webhook - do not use it).
+-- A word is safe when EVERY available language list has >= 5 continuations starting with it,
+-- none shorter than the word + 5 chars (any short continuation in sorted order vetoes).
+-- Duplicate fires when the OPPONENT-locale count exceeds 3 (abilityCollection.hydra), so >= 5
+-- long continuations everywhere buffers used-count depletion and forces a long opponent answer.
+-- Lists build lazily in a background thread; safePrefix returns nil (unknown) until ready.
+function HydraTrig.safeLists()
+    if HydraTrig._safeLists then return HydraTrig._safeLists end
+    if HydraTrig._safeBuilding then return nil end
+    HydraTrig._safeBuilding = true
+    task.spawn(function()
+        local lists = {}
+        local function parseTxt(txt, normalizeAccents)
+            local seen, out, scanned = {}, {}, 0
+            for w in txt:gmatch("[^\r\n]+") do
+                scanned += 1
+                w = w:match("^%s*(.-)%s*$"):lower()
+                if normalizeAccents then
+                    w = w:gsub("[áàä]", "a"):gsub("[éèë]", "e"):gsub("[íìï]", "i"):gsub("[óòö]", "o"):gsub("[úùü]", "u"):gsub("ñ", "n")
+                end
+                if #w >= 2 and #w <= 18 and not w:find("[^a-z]") and not seen[w] then
+                    seen[w] = true
+                    out[#out + 1] = w
+                end
+                if scanned % 50000 == 0 then task.wait() end
+            end
+            table.sort(out)
+            return out
+        end
+        local enTxt = nil
+        for _, path in ipairs({"english.txt", "AutoTypeWords/english.txt", FILES.Alpha.Path}) do
+            local okA, alpha = pcall(readfile, path)
+            if okA and type(alpha) == "string" and #alpha > 10000 then enTxt = alpha break end
+        end
+        if enTxt then lists.en = parseTxt(enTxt, false) end
+        local esTxt = nil
+        for _, path in ipairs({"spanish.txt", "AutoTypeWords/spanish.txt"}) do
+            local okT, txt = pcall(readfile, path)
+            if okT and type(txt) == "string" and #txt > 1000 then esTxt = txt break end
+        end
+        if esTxt then
+            lists.es = parseTxt(esTxt, true)
+        end
+        local okE, etext = nil, nil
+        if not lists.es then okE, etext = pcall(function() return readfile("AutoTypeWords/probe_es_index.json") end) end
+        if okE and type(etext) == "string" and #etext > 10000 then
+            local seen, es, scanned = {}, {}, 0
+            for w in etext:gmatch("[a-záéíóúñü]+") do
+                scanned += 1
+                w = w:gsub("[áàä]", "a"):gsub("[éèë]", "e"):gsub("[íìï]", "i"):gsub("[óòö]", "o"):gsub("[úùü]", "u"):gsub("ñ", "n"):lower()
+                if #w >= 2 and #w <= 18 and not w:find("[^a-z]") and not seen[w] then
+                    seen[w] = true
+                    es[#es + 1] = w
+                end
+                if scanned % 50000 == 0 then task.wait() end
+            end
+            table.sort(es)
+            lists.es = es
+        end
+        for _, lang in ipairs({"portuguese", "indonesia", "french"}) do
+            for _, path in ipairs({lang .. ".txt", "AutoTypeWords/" .. lang .. ".txt"}) do
+                local okT, txt = pcall(readfile, path)
+                if okT and type(txt) == "string" and #txt > 1000 then
+                    lists[lang] = parseTxt(txt, true)
+                    break
+                end
+            end
+        end
+        local names = {}
+        for lang in pairs(lists) do names[#names + 1] = string.format("%s:%d", lang, #lists[lang]) end
+        table.sort(names)
+        HydraTrig._safeLists = lists
+        HydraTrig._safeCache = {}
+        HydraTrig._localeCache = {}
+        HydraTrig._safeBuilding = false
+        log("hydra safe-prefix lists ready: %s", table.concat(names, ", "))
+    end)
+    return nil
+end
+
+function HydraTrig.safeIn(sorted, w)
+    local lo, hi = 1, #sorted + 1
+    while lo < hi do
+        local mid = (lo + hi) // 2
+        if sorted[mid] < w then lo = mid + 1 else hi = mid end
+    end
+    local minL = #w + 5
+    local ok, scanned = 0, 0
+    for i = lo, #sorted do
+        local c = sorted[i]
+        if c:sub(1, #w) ~= w then break end
+        if c ~= w then
+            if #c < minL then return false end
+            ok += 1
+            scanned += 1
+            if scanned >= 400 then break end   -- v13.90c: cap scan (freeze fix: unbounded ranges on common prefixes)
+        end
+    end
+    return ok >= 5
+end
+
+-- v13.88b: true = safe in at least one available language list (OR semantics). The opponent has
+-- ONE locale, and the all-languages intersection measured 1 word in 440k on Finist's lists
+-- (effectively disabled); the HTML tool's per-language output lists are exactly these sets.
+-- false = evaluated everywhere available and failed, nil = lists building / feature off.
+function HydraTrig.safePrefix(w)
+    local H = CONFIG.Hydra
+    if not H.SafeEnabled or #w < 4 then return nil end
+    HydraTrig._safeCache = HydraTrig._safeCache or {}
+    local hit = HydraTrig._safeCache[w]
+    if hit ~= nil then return hit end
+    local lists = HydraTrig.safeLists()
+    if not lists then return nil end
+    local langs = 0
+    for _, sorted in pairs(lists) do
+        langs += 1
+        if HydraTrig.safeIn(sorted, w) then
+            HydraTrig._safeCache[w] = true
+            return true
+        end
+    end
+    if langs >= 1 then
+        HydraTrig._safeCache[w] = false
+        return false
+    end
+    return nil
+end
+
+function HydraTrig.inList(sorted, w)
+    local lo, hi = 1, #sorted + 1
+    while lo < hi do
+        local mid = (lo + hi) // 2
+        if sorted[mid] < w then lo = mid + 1 elseif sorted[mid] > w then hi = mid else return true end
+    end
+    return false
+end
+
+-- Available continuations of w in one built language list, excluding Used/Bad.
+-- Returns count, hasShort (any continuation shorter than word+5 = an easy escape).
+function HydraTrig.localeCount(w, lang)
+    local lists = HydraTrig._safeLists
+    local sorted = lists and lists[lang]
+    if not sorted then return nil end
+    -- v13.90c freeze fix: per-turn memo + scan cap. victimExpectedDifficulty calls this for
+    -- 1-3 letter endings of every candidate; uncapped 1-letter scans (tens of thousands of
+    -- entries, repeated per candidate) froze turns past the 11s budget (lost heart turn 55).
+    HydraTrig._localeCache = HydraTrig._localeCache or {}
+    local key = lang .. "|" .. w
+    local hit = HydraTrig._localeCache[key]
+    if hit and hit.turn == State.matchTurns then return hit.cnt, hit.short end
+    local lo, hi = 1, #sorted + 1
+    while lo < hi do
+        local mid = (lo + hi) // 2
+        if sorted[mid] < w then lo = mid + 1 else hi = mid end
+    end
+    local minL = #w + 5
+    local cnt, hasShort, scanned = 0, false, 0
+    for i = lo, #sorted do
+        local c = sorted[i]
+        if c:sub(1, #w) ~= w then break end
+        if c ~= w and not Used[c] and not Bad[c] then
+            if #c < minL then hasShort = true end
+            cnt += 1
+            scanned += 1
+            if scanned >= 600 then break end
+        end
+    end
+    HydraTrig._localeCache[key] = {cnt = cnt, short = hasShort, turn = State.matchTurns}
+    return cnt, hasShort
+end
+
+-- Victim's inferred locale from exclusive-list answer evidence (stored on the foe record by
+-- the answerReceived hook): needs >= 3 samples and >= 70% share, else unknown.
+function HydraTrig.oppLocale()
+    local uid = State.victim
+    if not uid then return nil end
+    local f = Foe.p[uid]
+    if not f or not f.lang then return nil end
+    local en, es = f.lang.en or 0, f.lang.es or 0
+    local tot = en + es
+    if tot < 3 then return nil end
+    if es >= en and es / tot >= 0.7 then return "es" end
+    if en > es and en / tot >= 0.7 then return "en" end
+    return nil
+end
+
+-- v13.97: Alien extension scoring in the OPPONENT's inferred locale (the server weights letters by
+-- selectionChance in the answerer's languageId with used-counts; merged counts misjudge both the
+-- likely letter and the resulting difficulty). Longer prompts fall back to merged extRemaining
+-- via localeCount's capped scan; sparse locale prompts score FallbackDifficulty like the trap code.
+Dict.extRemFor = function(p2)
+    local lang = HydraTrig.oppLocale()
+    if lang then
+        local c = HydraTrig.localeCount(p2, lang)
+        if c ~= nil then return c end
+    end
+    return extRemaining(p2)
+end
+Dict.extDifficultyFor = function(p2)
+    local lang = HydraTrig.oppLocale()
+    if lang then
+        local cnt = HydraTrig.localeCount(p2, lang)
+        if cnt ~= nil then
+            local d = cnt < (CONFIG.MinPromptWords or 0) and Dict.FallbackDifficulty or -math.log(cnt + 1)
+            local f = State.victim and Foe.p[State.victim]
+            if f and f.weak then d += (f.weak[p2] or 0) * (CONFIG.Victim and CONFIG.Victim.WeakWeight or 1.5) end
+            return d
+        end
+    end
+    return promptDifficulty(p2)
+end
+
+-- v13.89b: is this word itself an inflected form of a shorter valid word? Playing the
+-- already-inflected form (expansions, not expansion) denies the opponent the copycat reply
+-- (plural/gerund/past continuations of the base form), at the cost of the Duplicate lock
+-- itself (inflected forms have ~0 continuations, below the >3 trigger).
+function HydraTrig.isInflected(w)
+    local V = Dict.Valid
+    if not V or #w < 4 then return false end
+    local stems = {}
+    if w:sub(-3) == "ies" then stems[#stems + 1] = w:sub(1, -4) .. "y" end
+    if w:sub(-3) == "ing" then
+        stems[#stems + 1] = w:sub(1, -4)
+        stems[#stems + 1] = w:sub(1, -4) .. "e"
+    end
+    if w:sub(-2) == "ed" then
+        stems[#stems + 1] = w:sub(1, -3)
+        stems[#stems + 1] = w:sub(1, -2)
+        stems[#stems + 1] = w:sub(1, -3) .. "e"
+    end
+    if w:sub(-2) == "es" then
+        stems[#stems + 1] = w:sub(1, -3)
+        stems[#stems + 1] = w:sub(1, -2)
+    end
+    if w:sub(-1) == "s" then stems[#stems + 1] = w:sub(1, -2) end
+    for _, s in ipairs(stems) do if V[s] then return true end end
+    return false
+end
+
 -- Same shape as rawDifficulty, but for the whole word used as the prefix.
-local function hydraDifficulty(ci)
+-- v13.89: when the victim's locale is inferred, difficulty is scored in THEIR list only
+-- (few available continuations = harder; any short continuation is an easy escape, -1.5).
+local function hydraDifficulty(ci, w)
+    if w then
+        local lang = HydraTrig.oppLocale()
+        if lang then
+            local cnt, hasShort = HydraTrig.localeCount(w, lang)
+            if cnt ~= nil then
+                return -math.log(cnt + 1) - (hasShort and 1.5 or 0)
+            end
+        end
+    end
     if CONFIG.Hydra.Forms.Enabled and ci.mass then return -math.log(1 + ci.mass) end   -- v12.5: answer mass, plain forms weigh double
     return -(0.7 * math.log(ci.common + 1) + 0.3 * math.log(ci.total + 1))
 end
@@ -2576,13 +2958,9 @@ end
 local function hydraProbability()
     local H = CONFIG.Hydra
     if not H.Enabled then return 0 end
-    if H.RequirePet and State.myPetCount == 0 then return 0 end
-    local every = H.Every
-    if Hydra.gap then every = math.min(every, Hydra.gap) end
-    if Hydra.lastFireTurn == nil or State.matchTurns - Hydra.lastFireTurn >= every then
-        return H.ReadyConfidence
-    end
-    return 0
+    if State.hasHydraPet == false then return 0 end   -- v13.90d: no Hydra pet equipped (e.g. Lily), Duplicate can never fire
+    if H.RequirePet and State.hasHydraPet == nil and State.myPetCount == 0 then return 0 end
+    return HydraTrig.readyAt(State.matchTurns) and H.ReadyConfidence or 0   -- v13.90: phase-aware readiness (was inline gap logic that ignored rotation phase)
 end
 
 ------------------------------------------------------------------ v9.1: foreign words (Spanish, words ending in z)
@@ -2633,6 +3011,10 @@ local function execLevel()
 end
 
 local function foeTurn(prompt, turnPlayer)
+    if typeof(turnPlayer) == "Instance" and turnPlayer.UserId ~= LocalPlayer.UserId then   -- v13.97: count opponent AnswerBegans (Extend eligibility events), deduped like below
+        local t0 = Foe.turn
+        if not (t0 and t0.uid == turnPlayer.UserId and os.clock() - t0.t < 1.5) then State.alienOppTurns = (State.alienOppTurns or 0) + 1 end
+    end
     if not CONFIG.Execution.Enabled or typeof(turnPlayer) ~= "Instance" then return end
     local uid, now = turnPlayer.UserId, os.clock()
     local t = Foe.turn
@@ -2672,6 +3054,8 @@ local function foeTurn(prompt, turnPlayer)
                     if pf.hdragon and pf.shieldUp and pf.hearts == heartsAtFail then
                         pf.shieldUp = false
                         pf.shieldDownRound = Foe.round
+                        if pf.lastPopRound then local iv = Foe.round - pf.lastPopRound if iv >= 3 and iv <= 30 then CONFIG.ShieldDragon.RechargeRounds = math.max(4, math.min(20, iv)) end end -- v13.82: shared recharge estimate (victim pops too)
+                        pf.lastPopRound = Foe.round
                         log("victim HeartDragon shield popped (negated a heart)")
                     end
                 end)
@@ -2691,7 +3075,9 @@ local function foeTurn(prompt, turnPlayer)
             if type(live2) == "string" then live2 = live2:lower() end
             if live1 and live1 == live2 and #live1 == #announced + 1 and live1:sub(1, #announced) == announced then
                 State.alienLastFireRound = Foe.round
-                log("Alien Extend fired: %s -> %s", announced, live1)
+                State.alienLastFireOpp = State.alienOppTurns   -- v13.97: phase learning (opponent-turn residue)
+                State.alienPhase = (State.alienOppTurns or 0) % 3
+                log("Alien Extend fired: %s -> %s (oppTurn %s, phase %s)", announced, live1, tostring(State.alienOppTurns), tostring(State.alienPhase))
             end
         end)
     end
@@ -2737,6 +3123,9 @@ local function resetFoes()
     State.strikes = 0
     State.heartsLost = 0   -- v13.18
     State.alienLastFireRound = nil   -- v13.27
+    State.alienOppTurns = 0   -- v13.97
+    State.alienLastFireOpp = nil
+    State.alienPhase = nil
     State.lastCorrect = nil
 end
 
@@ -2897,14 +3286,14 @@ function Dict.spamBonus(w)
             local fedN = fv and fv.fed and fv.fed[e]
             if fedN and fedN >= 2 and rate < 0.80 then rate = 0.80 end   -- v13.57/v13.64: repertoire mirroring (endings this victim keeps feeding us get mirrored back automatically - the ak/ll lesson, no manual floor needed; v13.64: arms after 2 feeds at 0.80, was 3 feeds at 0.70)
             if fv and fv.hdragon and fv.shieldUp == false and fv.shieldDownRound and (Foe.round - fv.shieldDownRound) <= (CONFIG.ShieldDragon and CONFIG.ShieldDragon.BurstWindow or 6) then
-                if e == "iz" or e == "tz" or e == "ak" or e == "ez" or e == "az" or e == "ay" or e == "ia" or e == "ft" or e == "ng" or e == "ll" or e == "ery" or e == "ary" then
+                if e == "iz" or e == "tz" or e == "ak" or e == "ez" or e == "az" or e == "ay" or e == "ix" or e == "ia" or e == "ft" or e == "ng" or e == "ll" or e == "ery" or e == "ary" then
                     if rate < 0.85 then rate = 0.85 end   -- v13.59: victim shield DOWN window - burst killer endings while unprotected (the window markie's HeartDragon never opened last match because he never failed)
                 end
             end
             local cp = State.currentPrompt
-            if cp and #cp == k and e == cp and remainingFor(e) <= 2 then rate *= 0.25 end   -- v13.58 loop-break: answering prompt P with a word ending in P feeds P straight back; when the shared pool for P is nearly dry (<=2 left) that burns our last proven answers against a deeper-vocab opponent (the ak-in-ak loop vs Pentalogarithm) - discount the loop feed and break the cycle
+            if cp and #cp == k and e == cp and Dict.aliveEst(e) <= 2 then rate *= 0.25 end   -- v13.58 loop-break (v13.80: Bad-aware alive estimate): answering prompt P with a word ending in P feeds P straight back; when the shared pool for P is nearly dry (<=2 left) that burns our last proven answers against a deeper-vocab opponent (the ak-in-ak loop vs Pentalogarithm) - discount the loop feed and break the cycle
             sum += probs[k] * rate
-            if rate >= 0.70 and remainingFor(e) == 0 then dead += wt[k] * rate end   -- v13.39/v13.57: mined dead endings (fd/gs/lf/lk/...): server hands them rarely (CountModel x0.03) but then the victim is certainly dead; score them with raw weights so the floor actually moves picks. Only re-ranks candidates the 0.95 gate/proven filter already passed. v13.57: dead term uses effective rate (manual/shrink/fed), was manual only.
+            if rate >= 0.70 and Dict.aliveEst(e) == 0 then dead += wt[k] * rate end -- v13.80: Bad-aware dead-end term   -- v13.39/v13.57: mined dead endings (fd/gs/lf/lk/...): server hands them rarely (CountModel x0.03) but then the victim is certainly dead; score them with raw weights so the floor actually moves picks. Only re-ranks candidates the 0.95 gate/proven filter already passed. v13.57: dead term uses effective rate (manual/shrink/fed), was manual only.
         end
     end
     local indoBoost = 0   -- v13.49: Indonesian victim override (user directive: ing trap instead of x vs Indonesians)
@@ -2923,7 +3312,8 @@ function Dict.impossibleScore(w)
     local sum = 0
     for k = 2, 3 do
         if #w >= k and probs[k] > 0 then
-            local rem = remainingFor(w:sub(-k))
+            local rem = Dict.aliveEst(w:sub(-k)) -- v13.80: Bad-aware (lifetime-rejected words cannot save the opponent)
+            if remainingFor(w:sub(-k)) >= 10 then rem = math.max(rem, 2) end   -- v13.90: aliveEst=0 from valid-pool exhaustion must not credit-1 when the merged dictionary still has a real pool the server accepts (sexy/xy autopsy: aliveEst(xy)=0 but 40 merged continuations, killer kept picking sexy)
             local credit = rem == 0 and 1 or rem == 1 and 0.5 or rem == 2 and 0.25 or 0   -- v13.57: near-exhausted pools partial credit (Pentalogarithm lesson: shared pools at 1-2 left are nearly as lethal as 0 - his late ak/ll spam won on exactly this; killerWord's 0.25 gate unchanged, zeros still needed there)
             sum += probs[k] * credit
         end
@@ -2940,15 +3330,16 @@ function Dict.killerWord(prefix, budget, o, minP)
     local capLen = math.min(CONFIG.MaxWordLen, math.max(phaseMax, plen + 2))
     local maxRem = math.max(1, math.floor((math.max(budget or 6, 1) - 0.6) / (CONFIG.KeyDelayMean * 1.2)))
     local bestS0 = 0.25
-    if State.alienOn and (State.alienLastFireRound == nil or Foe.round - State.alienLastFireRound >= 3) then bestS0 = 0.12 end   -- v13.64: Alien ready -> extension turns near-exhaustion into zero, lower the killer bar
+    if State.alienOn and Dict.alienReadyNext() ~= false then bestS0 = 0.12 end   -- v13.64/v13.97: Alien ready (phase model; unknown counts as maybe) -> extension turns near-exhaustion into zero, lower the killer bar
     local best, bestS = nil, bestS0
     local i = lowerBound(prefix)
     while i <= #sorted do
         local w = sorted[i]
         if w:sub(1, plen) ~= prefix then break end
         local len = #w
-        if len > plen and len - plen <= maxRem and len <= capLen and not Used[w] and not Bad[w] and pValid(w) >= (minP or 0.90) then
+        if len > plen and len - plen <= maxRem and len <= capLen and not Used[w] and not Bad[w] and not (Dict.Name and Dict.Name[w]) and pValid(w) >= (minP or 0.90) then -- v13.85: Name-tier candidates excluded (borrachez/grosez phantom autopsy: tier7 Name ez words rejected 0/2, tier6 common accepted 4/4)
             local s = Dict.impossibleScore(w)
+            if State.rimeOn and (State.rimeStacks or 0) >= 2 and s >= 0.12 and Dict.rimeSuffix(w) then s += 0.5 end   -- v13.96: on the Rime triggering stack, a suffix killer (real impossible share) beats a non-suffix killer - steal AND dead end on the same word
             if s > bestS then best, bestS = w, s end
         end
         i += 1
@@ -2966,14 +3357,16 @@ function Dict.bestProvenWord(prefix, budget, o, safe)
     local best, bestS = nil, nil
     for w in pairs(Good) do
         local len = #w
-        if len > plen and len - plen <= maxRem and len <= capLen and not Used[w] and not Bad[w] and w:sub(1, plen) == prefix and (((State.locale == "es" or State.locale == "pt") and Dict.LocSet and Dict.LocSet[w]) or ((State.locale ~= "es" and State.locale ~= "pt") and Dict.Enable and Dict.Enable[w]) or (Dict.Name and Dict.Name[w]) or ((State.locale ~= "es" and State.locale ~= "pt") and Dict.Rank and Dict.Rank[w] and Dict.Rank[w] <= 120000)) then   -- v13.23/v13.66: locale plausibility filter (es/pt: LocSet+Name only - EN Enable/Rank trust no longer leaks into es picks, icon-class strikes)
-            local s = 0.45 * len + math.random() * 0.1   -- v13.27: strongly prefer longer proven words (multi-letter handovers; was 0.12 in v13.20, -0.3 before that)
+        if len > plen and len - plen <= maxRem and len <= capLen and not Used[w] and not Bad[w] and w:sub(1, plen) == prefix and w:find("^[a-z]+$") and (((State.locale == "es" or State.locale == "pt") and Dict.LocSet and Dict.LocSet[w]) or ((State.locale ~= "es" and State.locale ~= "pt") and Dict.Enable and Dict.Enable[w]) or (Dict.Name and Dict.Name[w]) or ((State.locale ~= "es" and State.locale ~= "pt") and Dict.Rank and Dict.Rank[w] and Dict.Rank[w] <= 120000)) then   -- v13.23/v13.66: locale plausibility filter (es/pt: LocSet+Name only - EN Enable/Rank trust no longer leaks into es picks, icon-class strikes)
+            local s = 0.08 * len + math.random() * 0.1   -- v13.72: length no longer dominates proven picks (was 0.45: long plain diamond-class words beat killer endings)
             if not safe and o and o.trap and o.trap > 0 then
-                s += CONFIG.HardWeight * o.trap * expectedDifficulty(w)
+                local dif = (CONFIG.Victim and CONFIG.Victim.Enabled) and Dict.victimExpectedDifficulty(w) or expectedDifficulty(w) -- v13.72: victim-aware difficulty at x3 (proven pool is validity-safe, maximize pressure inside it)
+                s += CONFIG.HardWeight * o.trap * dif * 3
                 s += deadEndBonus(w) + pressureBonus(w)
                 if Dict.Minerals and Dict.Minerals[w] then s += CONFIG.MineralBonus end
                 if Dict.Ento and Dict.Ento[w] then s += CONFIG.EntoBonus end
-                if State.alienOn then local amul2 = (State.alienLastFireRound == nil or Foe.round - State.alienLastFireRound >= 3) and 2.0 or 0.7; s += amul2 * (CONFIG.Alien.Bonus * alienExtDifficulty(w) + CONFIG.Alien.KillBonus * Dict.alienKillScore(w)) end   -- v13.27/v13.31: cooldown-scaled
+                if State.alienOn then local ar2 = Dict.alienReadyNext(); local amul2 = ar2 == true and 2.2 or ar2 == false and 0.4 or 1.2; s += amul2 * (CONFIG.Alien.Bonus * alienExtDifficulty(w) + CONFIG.Alien.KillBonus * Dict.alienKillScore(w)) end   -- v13.27/v13.97: phase-scaled (ready x2.2 / off x0.4 / unknown x1.2)
+                if State.rimeOn then s += Dict.rimeBonus(w) end   -- v13.95: Rime stack building / 3rd-stack steal compounding
             end
             -- v13.32: always-aggressive directive - spam/impossible/leaf-denial apply in every mode (proven words only in this scorer, so zero added risk)
             s += Dict.spamBonus(w)
@@ -2990,13 +3383,22 @@ end
 function Dict.victimExpectedDifficulty(w)
     local f = State.victim and Foe.p[State.victim]
     local weak = f and f.weak
-    if not weak or not next(weak) then return expectedDifficulty(w) end
+    local lang = HydraTrig.oppLocale()   -- v13.90: score endings in the victim's inferred locale list when known
+    if (not weak or not next(weak)) and not lang then return expectedDifficulty(w) end
     local probs = LenModel.probs(w)
     local sum = 0
     for k = 1, 3 do
         if #w >= k and probs[k] > 0 then
             local e = w:sub(-k)
-            local d = promptDifficulty(e) + (weak[e] or 0) * (CONFIG.Victim and CONFIG.Victim.WeakWeight or 1.5)
+            local d = nil
+            if lang then
+                local cnt = HydraTrig.localeCount(e, lang)
+                if cnt ~= nil then
+                    if cnt < (CONFIG.MinPromptWords or 0) then d = Dict.FallbackDifficulty else d = -math.log(cnt + 1) end
+                end
+            end
+            if d == nil then d = promptDifficulty(e) end
+            if weak then d += (weak[e] or 0) * (CONFIG.Victim and CONFIG.Victim.WeakWeight or 1.5) end
             if k == 1 then
                 local last = w:sub(-1)
                 local bonus = CONFIG.EndingBonus[last]
@@ -3017,7 +3419,7 @@ function Dict.probeBonus(w)
     local weak = f and f.weak
     local e2, e3 = w:sub(-2), w:sub(-3)
     if weak and ((weak[e2] or 0) > 0 or (weak[e3] or 0) > 0) then return 0 end
-    if e2 == "iz" or e2 == "tz" or e2 == "ak" or e2 == "ez" or e2 == "az" or e2 == "ay" or e2 == "ia" or e2 == "ft" or e2 == "ng" or e2 == "ll" or e3 == "ery" or e3 == "ary" or e3 == "ndo" or e3 == "ion" or e3 == "ida" or e3 == "ais" or e3 == "nte" or e3 == "dad" then return 3.0 end   -- v13.52: window 6 turns, +3.0, ia/ft/ng added to probe set; v13.63: ll + Spanish scarce endings (ndo/nte/ida/ais/ion/dad from the 636k es index: continuations 0/0/6/67/62/26)
+    if e2 == "iz" or e2 == "tz" or e2 == "ak" or e2 == "ez" or e2 == "az" or e2 == "ay" or e2 == "ix" or e2 == "ia" or e2 == "ft" or e2 == "ng" or e2 == "ll" or e3 == "ery" or e3 == "ary" or e3 == "ndo" or e3 == "ion" or e3 == "ida" or e3 == "ais" or e3 == "nte" or e3 == "dad" then return 3.0 end   -- v13.52: window 6 turns, +3.0, ia/ft/ng added to probe set; v13.63: ll + Spanish scarce endings (ndo/nte/ida/ais/ion/dad from the 636k es index: continuations 0/0/6/67/62/26)
     return 0
 end
 
@@ -3039,9 +3441,9 @@ local function pickWord(prefix, budget, o)
         local len = #w
         local rem = len - plen
         local tzLong = len > maxLen and CONFIG.TzSpam.Enabled and not o.safe and len <= CONFIG.TzSpam.MaxLen and CONFIG.TzSpam:ends(w)
-        if not Used[w] and not Bad[w] and (len <= maxLen or tzLong) and rem <= maxRem
+        if not Used[w] and not Bad[w] and (len <= maxLen or tzLong) and (o.ignoreRem or rem <= maxRem)
             and (o.allowShort or (len >= CONFIG.MinWordLen and rem >= 1))
-            and (len > 3 or not Dict.Enable or Good[w] or Dict.Enable[w]) then
+            and (len > 3 or o.allowShort or not Dict.Enable or Good[w] or Dict.Enable[w] or (Dict.LocSet and Dict.LocSet[w])) then -- v13.71: LocSet/allowShort 3-letter words (ojo/era class) eligible
             local r = Dict.Rank[w]
             local es = Dict.Enable
             local isTrusted = Good[w] or ((es and es[w] and len >= 4 and State.locale ~= "es" and State.locale ~= "pt") or ((State.locale == "es" or State.locale == "pt") and Dict.LocSet and Dict.LocSet[w] and len >= 4))   -- v13.68: EN Enable trust does not transfer to es/pt validators (sesquicentenary autopsy); locale-set words are the trusted pool there. Minerals/Ento/Rank clauses below unchanged.
@@ -3078,18 +3480,29 @@ local function pickWord(prefix, budget, o)
             end
         end
         -- v13.7: when every candidate is a coin flip (the sesq case: sesquibasic/sesqui at p~0.56, both rejected), trap value among garbage is noise - take the shortest near-best candidate instead (fewest keys, likeliest to be a real word).
-        if best and bestP < 0.70 then
-            -- v13.10: prefer a name/place from the near-best set (the server accepts names often), else the shortest
-            local shortest, shortestName = nil, nil
+        if best and bestP < 0.95 then -- v13.75: widened from 0.70 (yeson autopsy: phantom normalized word p=0.90 beat yeso on trap/noise terms; under 0.95 the pool is LocSet-floor garbage where shortest real word wins)
+            -- v13.10/v13.76: shortest near-best word wins; on length ties prefer trust class Good > Enable > locale-Valid > Name > debris (phantom normalized words are usually Name-tier debris - yeson autopsy)
+            local shortest, bestOrd, safeW, safeP = nil, nil, nil, 0 -- v13.84: safeW/safeP track highest-validity candidate for near-drop guard
+            local function ord(w)
+                if Good[w] then return 0 end
+                if bestP < 0.80 and Dict.Enable and Dict.Enable[w] then return 1 end -- v13.83: desperation band (no locale-valid candidate exists) - real Enable words beat debris even under es/pt (xyla-over-xylem autopsy)
+                if State.locale ~= "es" and State.locale ~= "pt" and Dict.Enable and Dict.Enable[w] then return 1 end
+                if (State.locale == "es" or State.locale == "pt") and Dict.LocSet and Dict.LocSet[w] and not (Dict.Name and Dict.Name[w]) then return 2 end
+                if Dict.Name and Dict.Name[w] then return 3 end
+                return 4
+            end
             for _, list in ipairs({trusted, fallback, any}) do
                 for _, w in ipairs(list) do
-                    if pValid(w) >= bestP - 0.05 then
+                    local pw = pValid(w)
+                    if pw >= bestP - 0.05 then
                         if not shortest or #w < #shortest then shortest = w end
-                        if Dict.Name and Dict.Name[w] and (not shortestName or #w < #shortestName) then shortestName = w end
+                        if not bestOrd or ord(w) < ord(bestOrd) or (ord(w) == ord(bestOrd) and #w < #bestOrd) then bestOrd = w end
+                        if not safeW or pw > safeP or (pw == safeP and #w < #safeW) then safeW, safeP = w, pw end
                     end
                 end
             end
-            best = shortestName or shortest or best
+            local nearDropRare = not (State.myHDragon and State.myShieldUp) and State.lastHeartStrikes and State.strikes and State.lastHeartStrikes > 0 and State.strikes >= State.lastHeartStrikes - 1 -- v13.84: shield down + next strike drops a heart - safest validity beats trap/shortest in rare pools too (nyet autopsy: rare branch bypassed the sleeve near-drop guard)
+            if nearDropRare and safeW then best = safeW elseif bestP < 0.80 and bestOrd then best = bestOrd elseif shortest and bestOrd and #bestOrd == #shortest then best = bestOrd else best = shortest or best end -- v13.83: desperation band trusts class over length
         end
         State.lastPool = "rare"
         return best
@@ -3111,6 +3524,7 @@ local function pickWord(prefix, budget, o)
     if scarce then trap = false end
 
     local tm = (CONFIG.Execution.Enabled and CONFIG.Execution.TrapMultiplier[(o.exec or 0) + 1]) or 1
+    if State.myHDragon and State.myShieldUp then tm *= 1.35 end -- v13.82 sleeve trick: shield-guarded burst pressure
     local scored = table.create(#pool)
     for idx, w in ipairs(pool) do
         local r = Dict.Rank[w] or CONFIG.RankLimit * 2
@@ -3127,7 +3541,8 @@ local function pickWord(prefix, budget, o)
         s += Dict.probeBonus(w)   -- v13.34: probe untried killer endings early in the match (trap scorer only)
         if CONFIG.Impossible and CONFIG.Impossible.Enabled then s += CONFIG.Impossible.Bonus * Dict.impossibleScore(w) end
         if State.victimLilyOn then s += CONFIG.LilyDenial.Bonus * Dict.leafDenial(w) end
-        if State.alienOn then local amul = (State.alienLastFireRound == nil or Foe.round - State.alienLastFireRound >= 3) and 2.0 or 0.7; s += amul * (CONFIG.Alien.Bonus * alienExtDifficulty(w) + CONFIG.Alien.KillBonus * Dict.alienKillScore(w)) end   -- v13.27/v13.31/v13.32/v13.34: cooldown-scaled (ready x2.0), no longer safe-gated
+        if State.alienOn then local ar = Dict.alienReadyNext(); local amul = ar == true and 2.2 or ar == false and 0.4 or 1.2; s += amul * (CONFIG.Alien.Bonus * alienExtDifficulty(w) + CONFIG.Alien.KillBonus * Dict.alienKillScore(w)) end   -- v13.27/v13.97: phase-scaled (ready x2.2 / off x0.4 / unknown x1.2), no longer safe-gated
+        if State.rimeOn then s += Dict.rimeBonus(w) end   -- v13.95: Rime suffix-stack building / steal compounding (safe-gate re-ranks only, like Alien)
         if kind ~= "trusted" then s += (#w >= 5 and 0.6) or (#w <= 3 and -0.6) or 0 end
         if BadFam[w] then s -= CONFIG.BadFamilyPenalty end
         if kind ~= "trusted" then s += CONFIG.NonTrustedValidityWeight * math.log(pValid(w))
@@ -3157,11 +3572,21 @@ local function pickWord(prefix, budget, o)
         local minP = pressing and CONFIG.Execution.MinValid or 0
         if fragile then minP = math.max(minP, sv.MinValid) end
         if gated then minP = math.max(minP, (ahead and not fragile) and 0.88 or gate.MinValid) end   -- v13.64: when ahead on hearts and foe has failed, gate relaxes 0.95->0.88 (trap words in the .88-.95 band become playable; fragile/low-hp never relaxes)
+        local shieldUp = State.myHDragon and State.myShieldUp -- v13.82 sleeve trick: shield negates the heart drop a threshold strike causes - spend its window on pressure (fragile caps at 0.92, else 0.88)
+        if shieldUp then minP = math.min(minP, fragile and 0.92 or 0.88) end
+        if not shieldUp and not fragile and State.lastHeartStrikes and State.strikes and State.lastHeartStrikes > 0 and State.strikes >= State.lastHeartStrikes - 1 then
+            minP = math.max(minP, 0.97) -- v13.82: shield down + next strike drops a heart - survival-grade validity even at 2 hearts
+        end
         local keep, bestPpool = {}, 0
         for _, e in ipairs(scored) do
             local pw = pValid(e.w)
             if pw > bestPpool then bestPpool = pw end
-            if pw >= minP then keep[#keep + 1] = e end
+            local spammy = false -- v13.87: real-vocab spam-floored endings (ak/ez/iz class) bypass the gate at EN-cap validity - ak trap was fully dormant under es (kayak/anorak p=0.70 < 0.95 gate); Name-tier phantoms still excluded, fragile needs shield up
+            if pw >= 0.70 and (not fragile or shieldUp) and not (Dict.Name and Dict.Name[e.w]) and ((Dict.Enable and Dict.Enable[e.w]) or Good[e.w] or (Dict.LocSet and Dict.LocSet[e.w])) then
+                local S = CONFIG.Spam
+                if S and S.Manual then spammy = ((S.Manual[e.w:sub(-2)] or 0) >= 0.6) or ((S.Manual[e.w:sub(-3)] or 0) >= 0.6) end
+            end
+            if pw >= minP or spammy then keep[#keep + 1] = e end
         end
         if #keep > 0 then
             scored = keep
@@ -3181,7 +3606,7 @@ local function pickWord(prefix, budget, o)
         local fp, added = foreignP(), 0
         for _, w in ipairs(Dict.ForeignEnds) do
             local len = #w
-            if w:sub(1, plen) == prefix and len > plen and len >= CONFIG.MinWordLen and len <= maxLen
+            if w:sub(1, plen) == prefix and w:find("^[a-z]+$") and len > plen and len >= CONFIG.MinWordLen and len <= maxLen -- v13.73: untypeable-char guard
                 and len - plen <= maxRem and not Used[w] and not Bad[w] then
                 local s = -o.rankWeight * math.log(CONFIG.RankLimit * 2)
                 s += CONFIG.HardWeight * o.trap * expectedDifficulty(w)
@@ -3203,11 +3628,13 @@ local function pickWord(prefix, budget, o)
         for k = 1, math.min(#scored, CONFIG.Hydra.TopN) do
             local e = scored[k]
             local ci = continuationInfo(e.w)
-            local fp = HydraTrig.fireP(ci)   -- v12.6: probability that Duplicate really fires on this word
+            local fp = HydraTrig.fireP(ci, e.w)   -- v12.6: probability that Duplicate really fires on this word; v13.89: opponent-locale aware
             if fp > 0.05 then
                 local ending = trap and expectedDifficulty(e.w) or 0
                 -- when it fires the ending is not the prompt (no Z bonus); when it does not, the normal ending score above stands
-                local gain = CONFIG.HardWeight * o.trap * tm * (hydraDifficulty(ci) - ending) + CONFIG.Hydra.EligibleBonus - (e.z or 0)
+                local gain = CONFIG.HardWeight * o.trap * tm * (hydraDifficulty(ci, e.w) - ending) + CONFIG.Hydra.EligibleBonus - (e.z or 0)
+                if HydraTrig.safePrefix(e.w) then gain += CONFIG.Hydra.SafeBonus end   -- v13.88: cross-locale-safe Duplicate words (fires in any opponent locale + forces a long continuation)
+                if HydraTrig.isInflected(e.w) then gain += CONFIG.Hydra.InflectedBonus end   -- v13.89b: already-inflected play denies the copycat reply (expansions, not expansion)
                 e.s += o.hydraP * (fp * gain - (1 - fp) * CONFIG.Hydra.IneligiblePenalty)
                 e.hydra, e.hydraFP = ci, fp
             else
@@ -3262,7 +3689,7 @@ local function choosePrefixWord(prefix, budget, phase, safe, rare, careful)
         if w then return w end
         if o.maxLen >= CONFIG.MaxWordLen then break end
     end
-    o.allowShort, o.maxLen = true, CONFIG.MaxWordLen
+    o.allowShort, o.maxLen, o.ignoreRem = true, CONFIG.MaxWordLen, true -- v13.71: last pass ignores budget maxRem (ixo-class rem3+ words under time pressure)
     return pickWord(prefix, budget, o)
 end
 
@@ -3937,9 +4364,21 @@ local function lilyCheck()
         if snap then
             active, reason = lilyDecision(snap.pets, snap.mySeat, snap.occupied, L.Negators, lilyHurt(), L.Mode)
             State.myPetCount = snap.mySeat and #(snap.pets[snap.mySeat] or {}) or nil
+            if snap.mySeat then   -- v13.90d: which pet(s) command Duplicate planning (PetId strings are pet names: Lily/Alien/Hydra)
+                local ids = snap.pets[snap.mySeat] or {}
+                local hasHydra = false
+                for _, id in ipairs(ids) do
+                    if id == "Hydra" or id:lower():find("hydra", 1, true) then hasHydra = true; break end
+                end
+                State.hasHydraPet = hasHydra
+                State.myPetIds = table.concat(ids, ",")
+            else
+                State.hasHydraPet = nil
+            end
         else
             reason = why
             State.myPetCount = nil
+            State.hasHydraPet = nil
         end
     end
     local key = tostring(active) .. "|" .. reason
@@ -3950,6 +4389,11 @@ local function lilyCheck()
             Me.hp and tostring(Me.hp) or "?", tostring(lilyMaxHp()), leaves and tostring(leaves) or "?")
     end
     Lily.active, Lily.reason = active, reason
+    local hkey = tostring(State.hasHydraPet) .. "|" .. tostring(State.myPetIds)   -- v13.90d: log Duplicate-planning state when it changes (verifies the Hydra PetId string live)
+    if Lily.hydraKey ~= hkey then
+        Lily.hydraKey = hkey
+        log("Duplicate planning %s (my pets: %s)", State.hasHydraPet and "ON" or "off", State.myPetIds or "?")
+    end
     return active
 end
 
@@ -3967,6 +4411,8 @@ local function pickLilyWord(prefix, budget)
     local usable = budget * L.BudgetFraction
     State.lastHydra, State.lastForeign, State.lastPool = nil, nil, "lily"
     local best, bestScore, pool = nil, nil, 0
+    local trapW, lenPen = L.TrapWeight, L.LenPenalty -- v13.85 sleeve trick: last heart -> pure heal mode (no trap value, shortest safe 10+ wins)
+    if Me.hp ~= nil and Me.hp <= 1 then trapW, lenPen = 0, 0.5 end
     local i, total = lowerBound(prefix), #sorted
     while i <= total do
         local w = sorted[i]
@@ -3978,8 +4424,8 @@ local function pickLilyWord(prefix, budget)
             if p >= L.MinValid then
                 pool += 1
                 local r = Dict.Rank[w] or CONFIG.RankLimit * 2
-                local s = L.ValidityWeight * math.log(p) - L.RankWeight * math.log(r) - L.LenPenalty * (len - L.MinLen)
-                s += L.TrapWeight * expectedDifficulty(w)
+                local s = L.ValidityWeight * math.log(p) - L.RankWeight * math.log(r) - lenPen * (len - L.MinLen)
+                s += trapW * (Dict.victimExpectedDifficulty and Dict.victimExpectedDifficulty(w) or expectedDifficulty(w))   -- v13.90d: trap value vs the victim's inferred locale, same as normal play (was merged-list expectedDifficulty)
                 if Good[w] then s += CONFIG.GoodBonus end
                 if BadFam[w] then s -= CONFIG.BadFamilyPenalty end
                 s += math.random() * L.Noise
@@ -4091,6 +4537,83 @@ function LilyApi.AlienCheck()
     return active
 end
 
+-- v13.95: Rime detection, mirroring AlienCheck: my seat's pets contain Rime and no occupied enemy
+-- seat holds a negator pet. Stack counting lives in Dict.rimeNote (answerReceived hook).
+function LilyApi.RimeCheck()
+    if not (CONFIG.Rime and CONFIG.Rime.Enabled) then State.rimeOn = false; return false end
+    local snap, why = lilySnapshot()
+    local active, reason = false, "no snapshot"
+    if snap and snap.mySeat then
+        local has = false
+        for _, id in ipairs(snap.pets[snap.mySeat] or {}) do
+            if id == "Rime" then has = true; break end
+        end
+        if not has then
+            reason = "no Rime equipped"
+        else
+            local negSeat = nil
+            for seat, ids in pairs(snap.pets) do
+                if seat ~= snap.mySeat and (snap.occupied == nil or snap.occupied[seat]) then
+                    for _, id in ipairs(ids) do
+                        if CONFIG.Lily.Negators[id] then negSeat = seat; break end
+                    end
+                end
+                if negSeat then break end
+            end
+            if negSeat then
+                reason = "negated by a pet on seat " .. tostring(negSeat)
+            else
+                active, reason = true, "Rime equipped: Shadow stacks on"
+            end
+        end
+    elseif snap then
+        reason = "my seat is unknown"
+    else
+        reason = why or "no snapshot"
+    end
+    local key = tostring(active) .. "|" .. reason
+    if State.rimeKey ~= key then
+        State.rimeKey = key
+        log("Rime %s: %s", active and "ON" or "off", reason)
+    end
+    State.rimeOn = active
+    return active
+end
+
+-- v13.95: victim (next player) Rime check, mirroring VictimLilyCheck: their 3rd suffix stack
+-- steals 6s from MY next round, so Finist raises trap pressure (victimExpectedDifficulty already
+-- in the scorers; being flagged here mainly drives the log + future tuning). Not negated by my pets.
+function LilyApi.VictimRimeCheck()
+    local on = false
+    local snap = lilySnapshot()
+    if snap and snap.mySeat and snap.occupied then
+        local seats = {}
+        for seat in pairs(snap.occupied) do seats[#seats + 1] = tonumber(seat) end
+        table.sort(seats)
+        local myN = tonumber(snap.mySeat)
+        local vSeat = nil
+        for _, s in ipairs(seats) do
+            if s > myN then vSeat = s; break end
+        end
+        if not vSeat then vSeat = seats[1] end
+        if vSeat and vSeat ~= myN then
+            for _, id in ipairs(snap.pets[tostring(vSeat)] or {}) do
+                if id == "Rime" then on = true; break end
+            end
+            if on then
+                for _, id in ipairs(snap.pets[snap.mySeat] or {}) do
+                    if CONFIG.Lily.Negators[id] then on = false; break end
+                end
+            end
+        end
+    end
+    if State.victimRimeOn ~= on then
+        State.victimRimeOn = on
+        if on then log("victim Rime: ON (their suffix stacks steal MY 6s - keep pressure on)") end
+    end
+    return on
+end
+
 -- v13.25: does the victim (next player after me) have Lily equipped (and not negated by my own pets)? Seat order is cyclic; with 2 players the victim is simply the other occupied seat.
 function LilyApi.VictimLilyCheck()
     local on = false
@@ -4187,6 +4710,10 @@ function LilyApi.VictimHeartDragonCheck()
     elseif not on and f.hdragon then
         f.hdragon = false
     end
+    if f.hdragon and f.shieldUp == false and f.shieldDownRound and (Foe.round - f.shieldDownRound) >= (CONFIG.ShieldDragon and CONFIG.ShieldDragon.RechargeRounds or 8) then
+        f.shieldUp = true -- v13.79: assumed recharge (mirrors my-shield logic; was tracked down forever after first heart drop, so pop arming/burst windows never re-opened)
+        log("victim HeartDragon shield assumed recharged")
+    end
     return on
 end
 
@@ -4278,6 +4805,9 @@ local function runTurn(sid, prompt, seconds, t0)
     -- v13.8: Extraterrestrial (Alien) extension pressure applies to this turn's picks
     local alienOk, alienErr = pcall(LilyApi.AlienCheck)
     if not alienOk then log("Alien check failed: %s", tostring(alienErr)); State.alienOn = false end
+    local rimeOk, rimeErr = pcall(LilyApi.RimeCheck)   -- v13.95: Rime Shadow stacks apply to this turn's picks
+    if not rimeOk then log("Rime check failed: %s", tostring(rimeErr)); State.rimeOn = false end
+    pcall(LilyApi.VictimRimeCheck)   -- v13.95: victim Rime steals my time - awareness log/state
     State.alienExtCache = {}
     State.alienKillCache = {}   -- v13.19
     pcall(LilyApi.VictimLilyCheck)   -- v13.25: leaf-denial scoring vs healing victim
@@ -4288,6 +4818,8 @@ local function runTurn(sid, prompt, seconds, t0)
     local maxAttempts = rare and CONFIG.RareMaxRetries or CONFIG.MaxRetries
     local replans, lastResorts = 0, 0
     refreshUsedTally()
+    Dict.refreshBadTally() -- v13.80: Bad-aware alive estimates for trap scoring this turn
+    if not rare and aliveWords(prefix) > 120 then maxAttempts = math.max(maxAttempts, 2) end -- v13.71: large-pool prompts (er class) get one careful retry after a rejection instead of giving up
     ContCache = {}
 
     -- v12.8: Hint pet. The hint is sent when my answer begins, so give it a moment to arrive before the word is chosen.
@@ -4325,7 +4857,7 @@ local function runTurn(sid, prompt, seconds, t0)
         local careful = attempts == 2 and not rare
         local safe = attempts > 2 and not rare   -- v13.31: struggling no longer forces safe mode (trap halved via usePhase instead)
         local word, lilyPick, guessPick = nil, nil, false
-        if lilyOn and not struggling and not deadPrompt and attempts <= CONFIG.Lily.MaxAttempts and (attempts == 1 or budget >= CONFIG.Lily.RetryMinBudget) then
+        if lilyOn and (not struggling or lilyHurt()) and not deadPrompt and attempts <= CONFIG.Lily.MaxAttempts and (attempts == 1 or budget >= CONFIG.Lily.RetryMinBudget) then -- v13.85: Lily sleeve trick - heal farming stays available while struggling when hurt (was disabled exactly at 1 heart, where struggling is always true)
             local lw, lpool = pickLilyWord(prefix, budget)
             if lw then
                 word, lilyPick = lw, true
@@ -4338,8 +4870,11 @@ local function runTurn(sid, prompt, seconds, t0)
             word = categoryWord   -- v13.14: category fit beats everything except an already-picked Lily word
             guessPick = true
         end
+        local impMinP = CONFIG.Impossible.MinP -- v13.85: common prompts (not rare/dead, no shield) require 0.97 for killer gambles - LocSet-floor phantom ez words burned strikes on easy prompts (borrachez/grosez autopsy)
+        if (struggling or (State.heartsLost or 0) >= 1) and not (State.myHDragon and State.myShieldUp) then impMinP = CONFIG.Impossible.MinPLastHeart
+        elseif not (rare or deadPrompt) and not (State.myHDragon and State.myShieldUp) then impMinP = 0.97 end
         if not word and CONFIG.Impossible and CONFIG.Impossible.Enabled and not unknownQ then
-            local kw = Dict.killerWord(prefix, budget, usePhase, (struggling or (State.heartsLost or 0) >= 1) and CONFIG.Impossible.MinPLastHeart or CONFIG.Impossible.MinP)   -- v13.31: impossible-prompt killer beats proven-first
+            local kw = Dict.killerWord(prefix, budget, usePhase, impMinP) -- v13.82: shield up -> last-heart killer threshold bypassed (shield eats the heart if the gamble strikes)   -- v13.31: impossible-prompt killer beats proven-first
             if kw then
                 word = kw
                 log("killer word %s for %s (zero-continuation handover)", kw, prefix)
@@ -4374,6 +4909,7 @@ local function runTurn(sid, prompt, seconds, t0)
             end
             local kind
             word, kind = rescueWord(prefix, budget)
+            if not word then word = Dict.deadGuessContinuation(prefix) kind = word and "dead-pool last resort (incl. synthesized extension)" or nil end -- v13.71: try the dead-pool guesser before giving up
             if not word then log("rescue found nothing for %s", prefix); return end
             lastResorts += 1
             Stats.lastResort += 1
@@ -4511,7 +5047,8 @@ local function runTurn(sid, prompt, seconds, t0)
             if not backspaceTo(sid, 0) then return end
             -- v13.2: an unproven guess gets one shot, and any word gets at most one retry. Further submissions into a rejecting prompt only burn more strikes.
             -- v13.12: garbage retries reverted - the ak turn at 181 burned three strikes on akc/akh/ako where one guess + timeout would have cost two; with hit rates this low, extra guesses are net-negative strikes.
-            if guessPick or attempts >= 2 then return end
+            -- v13.94: exception - abundant dead prompts (under autopsy: 1,357 candidates, first guess 'unders' rejected, script abandoned a saveable turn and user hand-typed the salvage) get ONE retry while budget remains; thin pools (ak/sesq class, aliveWords<=48) keep the one-shot rule
+            if (guessPick and not (deadPrompt and attempts == 1 and aliveWords(prefix) > 48 and (deadline - os.clock()) >= CONFIG.MinRetryBudget)) or attempts >= 2 then return end
         else
             return
         end
@@ -4652,6 +5189,11 @@ local function learnTransition(prompt, turnPlayer)
             Hydra.gap = Hydra.gap and math.min(Hydra.gap, gap) or gap
         end
         Hydra.lastFireTurn = m.turn
+        if m.turn then   -- v13.90: learn rotation phase from observed fires; an off-phase fire invalidates it (falls back to gap logic)
+            local everyP = Hydra.gap and math.min(CONFIG.Hydra.Every, Hydra.gap) or CONFIG.Hydra.Every
+            local ph = ((m.turn - 1) % everyP) + 1
+            if Hydra.phase and Hydra.phase ~= ph then Hydra.phase = nil elseif not Hydra.phase then Hydra.phase = ph end
+        end
         local ci = continuationInfo(w)
         log("Hydra fired on %s (turn %s, raw %d, continuations %d/%d, plain forms %d, answer mass %.1f)", w, tostring(m.turn), ci.raw or 0, ci.total, ci.common, ci.forms or 0, ci.mass or 0)
         if CONFIG.Hydra.Trigger.Enabled then HydraTrig.add(w, ci.raw or 0, true, m.turn) end
@@ -4668,7 +5210,7 @@ local function learnTransition(prompt, turnPlayer)
         if CONFIG.Hydra.Trigger.Enabled and #w > 3 and HydraTrig.readyAt(m.turn) then
             local ci = continuationInfo(w)
             if (ci.raw or 0) >= CONFIG.Hydra.Trigger.MinObsRaw then
-                log("Hydra did not fire on %s (turn %s, raw %d, model said %.2f)", w, tostring(m.turn), ci.raw or 0, HydraTrig.fireP(ci))
+                log("Hydra did not fire on %s (turn %s, raw %d, model said %.2f)", w, tostring(m.turn), ci.raw or 0, HydraTrig.fireP(ci, w))
                 HydraTrig.add(w, ci.raw or 0, false, m.turn)
             end
         end
@@ -4734,6 +5276,8 @@ local function resetMatch()
     State.matchForeign = 0
     resetFoes()
     Hydra.lastFireTurn = nil
+    Hydra.phase = nil   -- v13.90: rotation phase is per-match; relearn from this match's first fire
+    State.rimeStacks = 0   -- v13.95: Rime stack counter is per-match (new ability instance each match)
     lilyReset()
 end
 
@@ -4801,6 +5345,8 @@ connectRemote("updateStrikes", function(n)
             if State.myHDragon and State.myShieldUp and Me.hp == hpBefore then
                 State.myShieldUp = false
                 State.myShieldDownRound = Foe.round
+                if State.myLastPopRound then local iv = Foe.round - State.myLastPopRound if iv >= 3 and iv <= 30 then CONFIG.ShieldDragon.RechargeRounds = math.max(4, math.min(20, iv)) end end -- v13.82: learn actual recharge interval from observed pops (was fixed estimate)
+                State.myLastPopRound = Foe.round
                 log("HeartDragon shield popped (negated a heart at %s strikes)", tostring(State.strikes))
             end
         end)
@@ -4822,7 +5368,20 @@ do
         local mine2 = State.pending and State.pending.word == w
         local fturn = Foe.turn
         if not mine2 and fturn and fturn.uid and fturn.uid ~= LocalPlayer.UserId then Dict.checkIndo(fturn.uid, w) end   -- v13.49: opponent-word Indonesian flagging
+        if not mine2 and fturn and fturn.uid and fturn.uid ~= LocalPlayer.UserId then   -- v13.89: opponent-locale evidence ( Hydra targeting): exclusive-list answers only
+            local lists = HydraTrig._safeLists
+            if lists then
+                local inEn = lists.en and HydraTrig.inList(lists.en, w) or false
+                local inEs = lists.es and HydraTrig.inList(lists.es, w) or false
+                if inEn ~= inEs then
+                    local f = foeGet(fturn.uid)
+                    f.lang = f.lang or {en = 0, es = 0}
+                    if inEs then f.lang.es += 1 else f.lang.en += 1 end
+                end
+            end
+        end
         if censored ~= true and (mine2 or ((State.locale == "es" or State.locale == "pt") and Dict.LocSet and Dict.LocSet[w]) or ((State.locale ~= "es" and State.locale ~= "pt") and Dict.Enable and Dict.Enable[w]) or (Dict.Name and Dict.Name[w]) or ((State.locale ~= "es" and State.locale ~= "pt") and Dict.Rank and Dict.Rank[w] and Dict.Rank[w] <= 120000)) then markGood(w) end   -- v13.18/v13.24/v13.66: es/pt marking gated to LocSet
+        if mine2 or (fturn and fturn.uid == LocalPlayer.UserId) then Dict.rimeNote(w) end   -- v13.95: my accepted word (script or manual) feeds Rime stacks exactly once
         State.lastCorrect = {w = w, t = os.clock()}
         local p = State.pending
         if p and not p.result and w == p.word then p.result = "correct" end
@@ -4960,6 +5519,224 @@ local function Destroy()
     if genv.FTW_AutoType and genv.FTW_AutoType.Id == Destroy then genv.FTW_AutoType = nil end
 end
 
+------------------------------------------------------------------ v13.90f: GUI translator (ES -> EN)
+-- Renders Spanish UI text in English so the user can read menus/prompts/ability text: built-in
+-- phrase dictionary first, then a cached MyMemory web fallback for other Spanish-looking labels
+-- (multi-word only, quest-style; single prompt words and TextBox input are never touched).
+-- Applied translations are remembered per instance: when the game sets a new string it differs
+-- from what we wrote and gets translated again. Loops exit when this generation is replaced.
+-- v13.91: whole-game coverage - scans PlayerGui AND Workspace (signs/leaderboards/overheads),
+-- and appends a trailing space to every final English string: verified live that Text="Invite"
+-- renders localized "Invitar" under es-es while "Invite " renders English (space breaks the
+-- localization key match). Per-instance Text-changed hooks fix labels the game rewrites.
+local GuiTranslator = {
+    cache = {}, applied = setmetatable({}, {__mode = "k"}), appliedTip = setmetatable({}, {__mode = "k"}),
+    hooked = setmetatable({}, {__mode = "k"}),
+    queue = {}, queued = {}, failAt = {}, saves = 0, lastScan = 0, lastWsScan = 0, started = false,
+    CacheFile = "AutoTypeWords/translate_cache.json",
+    ZWSP = "\u{200B}",
+    dict = {
+        ["tienda"] = "Store", ["mascotas"] = "Pets", ["mascota"] = "Pet", ["perfil"] = "Profile",
+        ["inventario"] = "Inventory", ["ajustes"] = "Settings", ["salir"] = "Leave", ["jugar"] = "Play",
+        ["gratis"] = "Free", ["comprar"] = "Buy", ["vender"] = "Sell", ["equipar"] = "Equip",
+        ["desequipar"] = "Unequip", ["nivel"] = "Level", ["racha"] = "Streak", ["victorias"] = "Wins",
+        ["derrotas"] = "Losses", ["jugadores"] = "Players", ["jugador"] = "Player", ["palabra"] = "Word",
+        ["palabras"] = "Words", ["vida"] = "Life", ["vidas"] = "Lives", ["corazones"] = "Hearts",
+        ["reclamar"] = "Claim", ["recompensa"] = "Reward", ["recompensas"] = "Rewards", ["misión"] = "Mission",
+        ["misiones"] = "Missions", ["temporada"] = "Season", ["evento"] = "Event", ["eventos"] = "Events",
+        ["ayuda"] = "Help", ["nombre"] = "Name", ["buscar"] = "Search", ["cargando"] = "Loading",
+        ["siguiente"] = "Next", ["anterior"] = "Previous", ["atrás"] = "Back", ["continuar"] = "Continue",
+        ["cancelar"] = "Cancel", ["confirmar"] = "Confirm", ["eliminar"] = "Delete", ["guardar"] = "Save",
+        ["cerrar"] = "Close", ["invitar"] = "Invite", ["amigos"] = "Friends", ["clasificación"] = "Leaderboard",
+        ["habilidad"] = "Ability", ["habilidades"] = "Abilities", ["ronda"] = "Round", ["partida"] = "Match",
+        ["puntuación"] = "Score", ["puntos"] = "Points", ["monedas"] = "Coins", ["gemas"] = "Gems",
+        ["tiempo"] = "Time", ["segundos"] = "Seconds", ["tu turno"] = "Your turn", ["es tu turno"] = "It's your turn",
+        ["ganaste"] = "You won", ["perdiste"] = "You lost", ["fin del juego"] = "Game over",
+        ["por favor espera"] = "Please wait", ["buena suerte"] = "Good luck", ["¡buena suerte!"] = "Good luck!",
+        ["abrir"] = "Open", ["girar"] = "Spin", ["mejorar"] = "Upgrade",
+        ["has perdido una vida"] = "You lost a life", ["esperando a otros jugadores"] = "Waiting for other players",
+        ["esperando jugadores"] = "Waiting for players", ["sin conexión"] = "No connection",
+    },
+    strong = {
+        turno = true, esperando = true, jugador = true, jugadores = true, palabra = true, palabras = true,
+        mascota = true, mascotas = true, tienda = true, vida = true, vidas = true, ["corazón"] = true,
+        corazones = true, nivel = true, ["puntuación"] = true, recompensa = true, recompensas = true,
+        ["misión"] = true, evento = true, eventos = true, partida = true, ronda = true, suerte = true,
+        nombre = true, buscar = true, cargando = true, gratis = true, comprar = true, vender = true,
+        salir = true, jugar = true, perfil = true, inventario = true, ajustes = true, amigos = true,
+        habilidad = true, clase = true, tiempo = true, segundos = true, puntos = true, monedas = true,
+        gemas = true, ganado = true, perdido = true, victoria = true, derrota = true, empieza = true,
+        siguiente = true, anterior = true, continuar = true, reclamar = true, equipar = true, invitar = true,
+        temporada = true, racha = true, victorias = true, derrotas = true, ["conexión"] = true, espera = true,
+        abrir = true, cerrar = true, girar = true, mejorar = true, jefe = true, pelea = true,
+    },
+}
+function GuiTranslator.alive()
+    local cur = getgenv().FTW_AutoType
+    return cur ~= nil and cur.Translate == GuiTranslator
+end
+function GuiTranslator.dictTranslate(t)
+    local en = GuiTranslator.dict[t:lower()]
+    if not en then return nil end
+    if t == t:upper() and t:lower() ~= t then return en:upper() end
+    return en
+end
+function GuiTranslator.looksSpanish(t)
+    local words, strong = 0, 0
+    local accent = t:find("[áéíóúñü¡¿]") ~= nil
+    for tok in t:lower():gmatch("[%a]+") do
+        words += 1
+        if GuiTranslator.strong[tok] then strong += 1 end
+    end
+    return (words >= 2 and (strong >= 1 or accent)) or strong >= 2 or (strong >= 1 and t:find("%d") ~= nil)   -- v13.91: "Nivel 69" class (one strong word + number)
+end
+function GuiTranslator.fetch(q)
+    local enc = q:gsub("([^%w%-_%.~])", function(c) return string.format("%%%02X", c:byte()) end)
+    local url = "https://api.mymemory.translated.net/get?q=" .. enc .. "&langpair=es|en"
+    local ok, res = pcall(request, {Url = url, Method = "GET"})
+    local en = nil
+    if ok and type(res) == "table" and res.StatusCode == 200 and type(res.Body) == "string" then
+        local okJ, d = pcall(function() return HttpService:JSONDecode(res.Body) end)
+        if okJ and type(d) == "table" and type(d.responseData) == "table" then
+            local txt = d.responseData.translatedText
+            if type(txt) == "string" and txt ~= "" and txt ~= q and not txt:find("MYMEMORY WARNING", 1, true) and not txt:find("INVALID", 1, true) then
+                txt = txt:gsub("&#39;", "'"):gsub("&quot;", '"'):gsub("&amp;", "&")
+                en = txt
+            end
+        end
+    end
+    if not en then GuiTranslator.failAt[q] = os.clock() + 180 end
+    return en
+end
+function GuiTranslator.enqueue(q)
+    if GuiTranslator.queued[q] or GuiTranslator.cache[q] then return end
+    local fa = GuiTranslator.failAt[q]
+    if fa and os.clock() < fa then return end
+    GuiTranslator.queued[q] = true
+    GuiTranslator.queue[#GuiTranslator.queue + 1] = q
+end
+-- v13.91: Roblox renders GuiObject.Text through the game's localization table when Text exactly
+-- matches a key (Text="Invite" displays "Invitar" under es-es; verified live). Appending a
+-- ZERO-WIDTH space breaks the key match so the (English) source renders as-is. So EVERY lettered
+-- label gets its final English text + ZWSP, Spanish-baked sources go through
+-- dict/MT first. Our own written form is recognized (applied + ZWSP) and the
+-- underlying source recovered by stripping it, so a later MT cache hit still upgrades it.
+-- v13.92: suffix is U+200B, not a plain space - a plain trailing space visibly shifts
+-- centered text (user: "text moved a bit"); ZWSP also breaks the key (verified) at zero width.
+-- One trailing plain space from the old suffix is stripped for lookup so old writes migrate.
+function GuiTranslator.scanOne(d, prop, applied)
+    local ok, t = pcall(function() return d[prop] end)
+    if not ok or type(t) ~= "string" or t == "" then return end
+    if not t:find("[%a\128-\255]") then return end   -- numbers/punctuation-only: nothing to render in English
+    if prop == "Text" and not GuiTranslator.hooked[d] and d.Parent ~= nil then
+        GuiTranslator.hooked[d] = true
+        pcall(function()
+            d:GetPropertyChangedSignal("Text"):Connect(function()
+                task.defer(function() if GuiTranslator.alive() then GuiTranslator.scanOne(d, "Text", GuiTranslator.applied) end end)
+            end)
+        end)
+    end
+    local ZWSP = GuiTranslator.ZWSP
+    local src = t
+    if applied[d] == t then   -- recover underlying source from our written form (strip suffix ZWSP + first internal breaker)
+        if src:sub(-3) == ZWSP then src = src:sub(1, -4) end
+        src = src:gsub(ZWSP, "", 1)
+    end
+    if src:sub(-1) == " " then src = src:sub(1, -2) end   -- v13.92: strip ONE legacy trailing space (old suffix / migration)
+    local en = GuiTranslator.cache[src] or GuiTranslator.dictTranslate(src)
+    if not en and src:find("Lvl") then   -- v13.91: "Lvl.16"/"Lvl 16" localize by format substitution (trailing space does NOT break it, verified live); rewrite to plain "Level N" (also inside RichText layers)
+        local pat = src:gsub("Lvl%.?%s*(%d[%d,%.]*)", "Level %1")
+        if pat ~= src then en = pat end
+    end
+    if not en then   -- v13.91: "<dictword> <number>" labels (Nivel 69 -> Level 69)
+        local wpart, num = src:match("^([%a\128-\255 ]-)%s+(%d[%d,%.]*)$")
+        if wpart then
+            local base = GuiTranslator.dictTranslate(wpart:match("^%s*(.-)%s*$") or wpart)
+            if base then en = base .. " " .. num end
+        end
+    end
+    if not en and GuiTranslator.looksSpanish(src) then GuiTranslator.enqueue(src) end
+    local written = (en or src)
+    if not written:find("<", 1, true) then   -- v13.93: format-pattern keys ("Day {n}", "Time Boost x{n}") ignore trailing ZWSP (verified live); a ZWSP after the first word breaks them at zero width ("Day<ZWSP> 3" renders English). RichText (contains <) keeps suffix-only to avoid breaking tags
+        local sp = written:find(" ")
+        if sp and written:sub(sp - 1, sp + 2) ~= ZWSP .. " " then written = written:sub(1, sp - 1) .. ZWSP .. written:sub(sp) end
+    end
+    if written:sub(-3) ~= ZWSP then written ..= ZWSP end   -- v13.92: zero-width suffix (a plain space shifts centered text)
+    if t ~= written then
+        local okW = pcall(function() d[prop] = written end)
+        if okW then applied[d] = written end
+    end
+end
+function GuiTranslator.scanRoot(root, inWorkspace)
+    if not root then return end
+    local ok, list = pcall(function() return root:GetDescendants() end)
+    if not ok or type(list) ~= "table" then return end
+    for _, d in ipairs(list) do
+        if d:IsA("TextLabel") or d:IsA("TextButton") then
+            local nm = d.Name:lower()
+            if not nm:find("prompt", 1, true) and not nm:find("answer", 1, true) then
+                GuiTranslator.scanOne(d, "Text", GuiTranslator.applied)
+                if d:IsA("GuiButton") then GuiTranslator.scanOne(d, "ToolTip", GuiTranslator.appliedTip) end
+            end
+        end
+    end
+    --[[ inWorkspace unused: gating lives in scan() ]]
+end
+function GuiTranslator.scan()
+    local now = os.clock()
+    if now - GuiTranslator.lastScan < 0.4 then return end
+    GuiTranslator.lastScan = now
+    GuiTranslator.scanRoot(LocalPlayer:FindFirstChild("PlayerGui"), false)
+    if now - GuiTranslator.lastWsScan >= 5 then
+        GuiTranslator.lastWsScan = now
+        GuiTranslator.scanRoot(workspace, true)   -- v13.91: signs/leaderboards/overheads live in Workspace (SurfaceGui/BillboardGui)
+    end
+end
+function GuiTranslator.loadCache()
+    local ok, body = pcall(readfile, GuiTranslator.CacheFile)
+    if ok and type(body) == "string" then
+        local okJ, d = pcall(function() return HttpService:JSONDecode(body) end)
+        if okJ and type(d) == "table" then GuiTranslator.cache = d end
+    end
+end
+function GuiTranslator.saveCache()
+    local ok, json = pcall(function() return HttpService:JSONEncode(GuiTranslator.cache) end)
+    if ok then pcall(writefile, GuiTranslator.CacheFile, json) end
+end
+function GuiTranslator.Start()
+    local C = CONFIG.TranslateEN
+    if not C or not C.Enabled or GuiTranslator.started then return end
+    GuiTranslator.started = true
+    GuiTranslator.loadCache()
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    if pg then pg.DescendantAdded:Connect(function() GuiTranslator.scan() end) end
+    workspace.DescendantAdded:Connect(function() GuiTranslator.scan() end)   -- v13.91: new signs/overheads
+    task.spawn(function()
+        while GuiTranslator.alive() do
+            GuiTranslator.scan()
+            task.wait(2)
+        end
+    end)
+    task.spawn(function()
+        while GuiTranslator.alive() do
+            local q = table.remove(GuiTranslator.queue, 1)
+            if q then
+                GuiTranslator.queued[q] = nil
+                local en = GuiTranslator.fetch(q)
+                if en then
+                    GuiTranslator.cache[q] = en
+                    GuiTranslator.saves += 1
+                    if GuiTranslator.saves >= 10 then GuiTranslator.saves = 0; GuiTranslator.saveCache() end
+                end
+                task.wait(0.2)
+            else
+                task.wait(0.5)
+            end
+        end
+    end)
+    log("GUI translator on (ES->EN dictionary + web fallback): %d cached phrase(s)", (function() local n = 0 for _ in pairs(GuiTranslator.cache) do n += 1 end return n end)())
+end
+
 genv.FTW_AutoType = {
     Id = Destroy,
     Config = CONFIG,
@@ -4992,6 +5769,7 @@ genv.FTW_AutoType = {
     Remaining = remainingFor,
     HydraProfile = continuationInfo,
     HydraTrigger = HydraTrig,
+    Translate = GuiTranslator,
     DeadEndProb = deadEndProb,
     DeadEndBonus = deadEndBonus,
     SparseConfidence = sparseConfidence,
@@ -5001,6 +5779,7 @@ genv.FTW_AutoType = {
     Toggle = toggle,
     Destroy = Destroy,
 }
+GuiTranslator.Start()   -- v13.90f
 
 ------------------------------------------------------------------ startup
 do
@@ -5047,4 +5826,4 @@ task.spawn(function()
         notify("Dictionary failed to load")
     end
 end)
-log("v13.70 loaded (hint reader: " .. (CONFIG.Hint.Enabled and "on" or "off") .. ", TZ spam: " .. (CONFIG.TzSpam.Enabled and "on" or "off") .. ", count model: %s, Lily mode: %s, gate %s, survival %s), waiting for dictionary", CONFIG.Handover.CountModel.Enabled and "on" or "off", CONFIG.Lily.Enabled and CONFIG.Lily.Mode or "off", CONFIG.Gate and CONFIG.Gate.Enabled and tostring(CONFIG.Gate.MinValid) or "off", CONFIG.Survival and CONFIG.Survival.Enabled and ("<=" .. tostring(CONFIG.Survival.AtHearts) .. " hearts") or "off")
+log("v13.87 loaded (hint reader: " .. (CONFIG.Hint.Enabled and "on" or "off") .. ", TZ spam: " .. (CONFIG.TzSpam.Enabled and "on" or "off") .. ", count model: %s, Lily mode: %s, gate %s, survival %s), waiting for dictionary", CONFIG.Handover.CountModel.Enabled and "on" or "off", CONFIG.Lily.Enabled and CONFIG.Lily.Mode or "off", CONFIG.Gate and CONFIG.Gate.Enabled and tostring(CONFIG.Gate.MinValid) or "off", CONFIG.Survival and CONFIG.Survival.Enabled and ("<=" .. tostring(CONFIG.Survival.AtHearts) .. " hearts") or "off")
